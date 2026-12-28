@@ -1,5 +1,5 @@
 import { AlphaTabApi, StaveProfile, synth } from '@coderline/alphatab';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 interface TabPlayerProps {
   fileBuffer: ArrayBuffer;
@@ -69,19 +69,20 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
   return (
     <>
       <div className="transport" aria-label="Управление воспроизведением">
-        <button className="primary" disabled={!canPlay} onClick={() => apiRef.current?.playPause()}>
+        <button className="primary" data-playing={playing} disabled={!canPlay} onClick={() => apiRef.current?.playPause()}>
           {playing ? 'Пауза' : 'Играть'}
         </button>
-        <button disabled={!canPlay} onClick={() => apiRef.current?.stop()}>Стоп</button>
+        <button className="stop" disabled={!canPlay} onClick={() => apiRef.current?.stop()}>Стоп</button>
         <label className="speed">
           Скорость
           <input
             type="range" min="50" max="100" value={speed} disabled={!canPlay}
+            style={{ '--speed': `${speed}%` } as CSSProperties}
             onChange={(event) => changeSpeed(event.currentTarget.valueAsNumber)}
           />
           <span>{speed}%</span>
         </label>
-        <button disabled={!canPlay} aria-pressed={metronome} onClick={toggleMetronome}>Метроном</button>
+        <button className="metronome" disabled={!canPlay} aria-pressed={metronome} onClick={toggleMetronome}>Метроном</button>
         <output className="tempo" aria-label="Текущий темп">
           {tempo ? Math.round(tempo * speed / 100) : '—'} BPM
         </output>

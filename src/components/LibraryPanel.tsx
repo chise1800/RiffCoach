@@ -27,12 +27,15 @@ export function LibraryPanel({ tracks, activeTrack, onSelect, onImport }: Librar
           <li key={`${track.source}:${track.id}`}>
             <button
               className="track"
+              data-cover={track.id}
               aria-current={track === activeTrack ? 'true' : undefined}
               onClick={() => onSelect(track)}
             >
               <strong>{track.title}</strong>
               <span className="badges">
-                {track.difficulty && <span className="difficulty">{difficultyLabels[track.difficulty]}</span>}
+                {track.difficulty && (
+                  <span className="difficulty" data-level={track.difficulty}>{difficultyLabels[track.difficulty]}</span>
+                )}
                 {track.techniques.map((technique) => <span key={technique}>{technique}</span>)}
               </span>
             </button>

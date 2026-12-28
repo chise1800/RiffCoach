@@ -82,7 +82,7 @@ export function App() {
   return (
     <main>
       <header className="app-header">
-        <h1>RiffCoach</h1>
+        <h1><span className="brand-pick" aria-hidden="true" />Riff<span>Coach</span></h1>
         <button aria-expanded={tunerOpen} aria-controls={tunerOpen ? 'tuner-panel' : undefined}
           onClick={() => setTunerOpen((open) => !open)}>
           Тюнер / Вход
@@ -94,8 +94,13 @@ export function App() {
           <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles} />
           {importError && <p role="alert" className="message">{importError}</p>}
         </div>
-        <section className="player" aria-labelledby="player-title">
-          <h2 id="player-title">{activeTrack?.title ?? 'Табулатура'}</h2>
+        <section
+          className="player"
+          aria-labelledby="player-title"
+          data-source={activeTrack?.source}
+          data-cover={activeTrack?.id}
+        >
+          <h2 id="player-title"><span>{activeTrack?.title ?? 'Табулатура'}</span></h2>
           {loading && <p role="status" className="message">Загрузка трека…</p>}
           {error && <p role="alert" className="message">{error}</p>}
           {!loading && !error && !fileBuffer && <p className="message">Выберите трек в библиотеке.</p>}

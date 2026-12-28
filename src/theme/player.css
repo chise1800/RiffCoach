@@ -1,0 +1,187 @@
+.player {
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+#player-title {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(152px, 27cqi, 248px);
+  padding: 1.4rem 4.5%;
+  display: grid;
+  gap: 0.9rem;
+  align-content: center;
+  font: 700 clamp(1.65rem, 5.6cqi, 3.6rem)/1.12 var(--display);
+  letter-spacing: -0.01em;
+  text-shadow: var(--title-shadow);
+}
+
+#player-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(95deg, var(--base) 0%, color-mix(in srgb, var(--base) 65%, transparent) 37%, transparent 76%),
+    url('./guitar.jpg') center / cover;
+  filter: hue-rotate(var(--art-hue, 0deg));
+}
+
+#player-title::before {
+  content: '';
+  width: 44px;
+  height: 6px;
+  transform: skewX(-30deg);
+  background: linear-gradient(to right, var(--yellow) 50%, transparent 50% 58%,
+    var(--yellow) 58% 79%, transparent 79% 87%, var(--yellow) 87%);
+}
+
+#player-title span {
+  width: fit-content;
+  max-width: 62%;
+  text-wrap: balance;
+  transform: skewX(-6deg);
+}
+
+.transport {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(8px, 1.6cqi, 16px);
+  padding: 1.125rem 3.5%;
+  background: var(--elevated);
+  border-block: var(--hairline);
+}
+
+.transport button {
+  padding-inline: clamp(0.5rem, 2cqi, 1.5rem);
+  background-color: var(--surface);
+}
+
+.transport .primary { min-width: 6.5rem; }
+
+.transport button::before {
+  content: '';
+  width: 0.8rem;
+  height: 0.8rem;
+  background: currentColor;
+}
+
+.transport .primary::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.transport [data-playing="true"]::before {
+  clip-path: none;
+  background: linear-gradient(to right, currentColor 35%, transparent 35% 65%, currentColor 65%);
+}
+
+.transport .stop::before { width: 0.65rem; height: 0.65rem; }
+.metronome[aria-pressed="true"] { --accent: var(--green); }
+
+.transport .metronome::before {
+  width: 17px;
+  height: 18px;
+  clip-path: polygon(0 100%, 22% 0, 66% 0, 73% 28%, 65% 42%, 58% 11%, 31% 11%,
+    14% 88%, 39% 88%, 89% 12%, 100% 18%, 54% 88%, 75% 88%, 69% 64%, 78% 51%,
+    90% 100%);
+}
+
+.speed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.25rem;
+  color: var(--copy);
+  margin-inline: 1cqi;
+  font-size: 0.875rem;
+  align-items: center;
+}
+
+.speed span, .tempo {
+  font: var(--reading);
+  letter-spacing: normal;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tempo { color: var(--yellow); white-space: nowrap; }
+
+.speed input {
+  appearance: none;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  background:
+    var(--speed-gradient) left center / calc(2 * (var(--speed) - 50%)) 5px no-repeat,
+    linear-gradient(var(--rail), var(--rail)) left center / 100% 5px no-repeat;
+}
+
+.speed input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--round);
+  background: var(--accent);
+  box-shadow: var(--glow);
+}
+
+.speed input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--accent);
+  box-shadow: var(--glow);
+}
+
+/* alphaTab sets explicit ink colors for light paper in the generated SVG. */
+.score-scroll {
+  background: var(--surface);
+  max-height: 70vh;
+  overflow: auto;
+  color: var(--primary);
+}
+
+.score-scroll .alphaTab { margin-inline: auto; }
+/* Center the two-bar warmup without scaling alphaTab's pointer coordinates. */
+.player[data-cover="open-low-e"] .alphaTab { max-width: 480px; }
+.score-scroll .at-surface-svg,
+.score-scroll .at-surface-svg :where([fill]:not([fill="none"])) { fill: var(--copy); }
+.score-scroll .at-surface-svg [stroke]:not([stroke="none"]) { stroke: var(--copy); }
+.score-scroll .at-surface-svg [fill="#A5A5A5"] { fill: var(--secondary); }
+.score-scroll .at-surface-svg [fill="#C80000"] { fill: var(--yellow); }
+.score-scroll .at-surface-svg :is([style*="Georgia"], [style*="Arial"]) {
+  font-family: var(--body) !important;
+}
+.score-scroll .at-surface-svg g[class^="b"] text {
+  fill: var(--primary);
+  font-weight: 700 !important;
+}
+
+/* Only the built-in exercises repeat their banner title on the score. */
+.player[data-source="starter"] .alphaTab:has(text[style*="32px Georgia"]) { margin-top: -49px; }
+.player[data-source="starter"] text[style*="32px Georgia"] { visibility: hidden; }
+
+.score-scroll .at-cursors { z-index: 0 !important; }
+.at-cursor-bar { background: color-mix(in srgb, var(--blue) 11%, transparent); }
+.at-cursor-beat { background: var(--yellow); opacity: 0.75; }
+.at-selection div { background: color-mix(in srgb, var(--purple) 28%, transparent); }
+.score-scroll .at-surface-svg .at-highlight :is(text, path, rect) {
+  fill: var(--yellow);
+  stroke: var(--yellow);
+}
+
+@container (max-width: 36rem) {
+  .transport { grid-template-columns: auto auto minmax(0, 1fr); }
+  .tempo { grid-column: 3; grid-row: 1; justify-self: end; }
+  .speed { grid-column: span 2; margin: 0; }
+  .metronome { justify-self: end; }
+}
+
+@container (max-width: 23rem) {
+  .transport button { padding-inline: 0.5rem; font-size: 0.875rem; }
+  .transport .primary { min-width: auto; }
+  .tempo { font-size: 0.8125rem; }
+  #player-title span { max-width: 85%; }
+}
