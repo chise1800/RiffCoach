@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "songs": [
+    {
+      "id": "open-low-e",
+      "title": "Открытая шестая струна",
+      "file": "open-low-e.musicxml",
+      "format": "musicxml",
+      "difficulty": "beginner",
+      "bpm": 60
+    }
+  ]
+}
