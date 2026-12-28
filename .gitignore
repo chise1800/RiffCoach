@@ -8,3 +8,4 @@ cache/
 /public/font/
 /public/soundfont/
 /src-tauri/gen/schemas/
+/releases/

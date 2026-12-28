@@ -1,13 +1,14 @@
 {
   "name": "riffcoach",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:version": "node scripts/build_release.mjs"
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
