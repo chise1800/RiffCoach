@@ -10,11 +10,15 @@ RiffCoach — десктопная игра и тренажёр для элек�
 
 ## Запуск
 
-Репозиторий содержит структуру, документацию и пример упражнения. Для запуска нужно добавить приложение React и конфигурацию Tauri. После добавления манифеста и скрипта `tauri` установите Node.js LTS, Rust и системные зависимости Tauri. На Windows понадобятся MSVC Build Tools и WebView2. Из корня проекта выполните:
+Установите Node.js, pnpm и Rust. Для десктопного запуска на Windows нужны MSVC Build Tools и WebView2.
 
 ```sh
-npm install
-npm run tauri dev
+pnpm install
+pnpm tauri dev
 ```
+
+Для запуска в браузере используйте `pnpm dev`, для проверки типов и сборки фронтенда — `pnpm build`.
+
+В библиотеке доступно встроенное упражнение. Можно добавить локальные MusicXML и Guitar Pro (.gp, .gp5, .gpx) через кнопку или перетаскивание. Импортированные файлы доступны до закрытия приложения. Файлы MIDI (.mid) принимаются библиотекой, для отображения табулатуры нужна версия в MusicXML или Guitar Pro.
 
 Требования к MVP описаны в [docs/requirements.md](docs/requirements.md), макет интерфейса — в [DESIGN.md](DESIGN.md). Локальные упражнения перечислены в [catalog.json](assets/starter_songs/catalog.json).

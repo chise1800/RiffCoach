@@ -7,7 +7,9 @@
       "file": "open-low-e.musicxml",
       "format": "musicxml",
       "difficulty": "beginner",
-      "bpm": 60
+      "bpm": 60,
+      "techniques": ["Открытые струны"],
+      "coachTip": "Настройте шестую струну на ми. Сыграйте по одной ноте на каждый щелчок метронома."
     }
   ]
 }

@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LibraryPanel } from './components/LibraryPanel';
+import { TabPlayer } from './components/TabPlayer';
+import { LibraryManager } from './services/songProviders/LibraryManager';
+import { LocalStarterProvider } from './services/songProviders/LocalStarterProvider';
+import { UserImportProvider } from './services/songProviders/UserImportProvider';
+import type { TrackItem } from './types/library';
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'Не удалось открыть трек.';
+}
+
+export function App() {
+  const [userImports] = useState(() => new UserImportProvider());
+  const [library] = useState(() => new LibraryManager([new LocalStarterProvider(), userImports]));
+  const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
+  const [activeTrack, setActiveTrack] = useState<TrackItem>();
+  const [fileBuffer, setFileBuffer] = useState<ArrayBuffer>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [importError, setImportError] = useState('');
+  const request = useRef(0);
+
+  const selectTrack = useCallback(async (track: TrackItem) => {
+    const currentRequest = ++request.current;
+    setActiveTrack(track);
+    setFileBuffer(undefined);
+    setLoading(true);
+    setError('');
+    try {
+      const buffer = await library.loadTrackFile(track);
+      if (currentRequest === request.current) setFileBuffer(buffer);
+    } catch (cause) {
+      if (currentRequest === request.current) setError(errorMessage(cause));
+    } finally {
+      if (currentRequest === request.current) setLoading(false);
+    }
+  }, [library]);
+
+  useEffect(() => {
+    let active = true;
+    library.listTracks().then((items) => {
+      if (!active) return;
+      setTracks((previous) => [...items.filter((item) => item.source === 'starter'), ...previous]);
+      if (request.current !== 0) return;
+      if (items[0]) void selectTrack(items[0]);
+      else setLoading(false);
+    }).catch((cause: unknown) => {
+      if (active && request.current === 0) {
+        setError(errorMessage(cause));
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+      if (request.current !== 0) request.current++;
+    };
+  }, [library, selectTrack]);
+
+  function importFiles(files: File[]) {
+    const imported: TrackItem[] = [];
+    const errors: string[] = [];
+    for (const file of files) {
+      try {
+        imported.push(userImports.addFile(file));
+      } catch (cause) {
+        errors.push(errorMessage(cause));
+      }
+    }
+    setImportError(errors.join(' '));
+    setTracks((previous) => [...previous, ...imported]);
+    if (imported[0]) void selectTrack(imported[0]);
+  }
+
+  return (
+    <main>
+      <header className="app-header"><h1>RiffCoach</h1></header>
+      <div className="workspace">
+        <div className="library-column">
+          <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles} />
+          {importError && <p role="alert" className="message">{importError}</p>}
+        </div>
+        <section className="player" aria-labelledby="player-title">
+          <h2 id="player-title">{activeTrack?.title ?? 'Табулатура'}</h2>
+          {loading && <p role="status" className="message">Загрузка трека…</p>}
+          {error && <p role="alert" className="message">{error}</p>}
+          {!loading && !error && !fileBuffer && <p className="message">Выберите трек в библиотеке.</p>}
+          {fileBuffer && activeTrack?.format === 'mid' && (
+            <p className="message">Файл MIDI добавлен. Для табулатуры откройте версию в MusicXML или Guitar Pro.</p>
+          )}
+          {fileBuffer && activeTrack?.format !== 'mid' && (
+            <TabPlayer key={request.current} fileBuffer={fileBuffer} bpm={activeTrack?.bpm} />
+          )}
+        </section>
+        <aside className="coach" aria-labelledby="coach-title">
+          <h2 id="coach-title">ИИ-наставник</h2>
+          <p>{activeTrack?.coachTip ?? 'Для этого трека пока нет подсказки.'}</p>
+        </aside>
+      </div>
+    </main>
+  );
+}

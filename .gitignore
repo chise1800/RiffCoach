@@ -4,3 +4,7 @@ src-tauri/target/
 .env
 *.log
 cache/
+
+/public/font/
+/public/soundfont/
+/src-tauri/gen/schemas/
