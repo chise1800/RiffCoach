@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LibraryPanel } from './components/LibraryPanel';
 import { TabPlayer } from './components/TabPlayer';
+import { TunerPanel } from './components/TunerPanel';
 import { LibraryManager } from './services/songProviders/LibraryManager';
 import { LocalStarterProvider } from './services/songProviders/LocalStarterProvider';
 import { RemoteCatalogProvider } from './services/songProviders/RemoteCatalogProvider';
@@ -18,6 +19,7 @@ export function App() {
     new RemoteCatalogProvider(import.meta.env.VITE_REMOTE_CATALOG_URL),
     userImports,
   ]));
+  const [tunerOpen, setTunerOpen] = useState(false);
   const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
   const [activeTrack, setActiveTrack] = useState<TrackItem>();
   const [fileBuffer, setFileBuffer] = useState<ArrayBuffer>();
@@ -79,7 +81,14 @@ export function App() {
 
   return (
     <main>
-      <header className="app-header"><h1>RiffCoach</h1></header>
+      <header className="app-header">
+        <h1>RiffCoach</h1>
+        <button aria-expanded={tunerOpen} aria-controls={tunerOpen ? 'tuner-panel' : undefined}
+          onClick={() => setTunerOpen((open) => !open)}>
+          Тюнер / Вход
+        </button>
+      </header>
+      {tunerOpen && <TunerPanel />}
       <div className="workspace">
         <div className="library-column">
           <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles} />
