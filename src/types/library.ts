@@ -1,6 +1,6 @@
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 export type TechniqueTag = string;
-export type TrackSource = 'starter' | 'import';
+export type TrackSource = 'starter' | 'import' | 'remote';
 export type TrackFormat = 'gp' | 'gp5' | 'gpx' | 'musicxml' | 'mid';
 
 export interface TrackItem {

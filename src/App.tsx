@@ -3,6 +3,7 @@ import { LibraryPanel } from './components/LibraryPanel';
 import { TabPlayer } from './components/TabPlayer';
 import { LibraryManager } from './services/songProviders/LibraryManager';
 import { LocalStarterProvider } from './services/songProviders/LocalStarterProvider';
+import { RemoteCatalogProvider } from './services/songProviders/RemoteCatalogProvider';
 import { UserImportProvider } from './services/songProviders/UserImportProvider';
 import type { TrackItem } from './types/library';
 
@@ -12,7 +13,11 @@ function errorMessage(error: unknown) {
 
 export function App() {
   const [userImports] = useState(() => new UserImportProvider());
-  const [library] = useState(() => new LibraryManager([new LocalStarterProvider(), userImports]));
+  const [library] = useState(() => new LibraryManager([
+    new LocalStarterProvider(),
+    new RemoteCatalogProvider(import.meta.env.VITE_REMOTE_CATALOG_URL),
+    userImports,
+  ]));
   const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
   const [activeTrack, setActiveTrack] = useState<TrackItem>();
   const [fileBuffer, setFileBuffer] = useState<ArrayBuffer>();
@@ -41,7 +46,7 @@ export function App() {
     let active = true;
     library.listTracks().then((items) => {
       if (!active) return;
-      setTracks((previous) => [...items.filter((item) => item.source === 'starter'), ...previous]);
+      setTracks((previous) => [...items.filter((item) => item.source !== 'import'), ...previous]);
       if (request.current !== 0) return;
       if (items[0]) void selectTrack(items[0]);
       else setLoading(false);
