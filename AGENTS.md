@@ -1,4 +1,4 @@
-# Правила работы с RiffCoach
+# Правила работы с Overdrive Lab
 
 - Перед изменениями прочитай README.md, docs/requirements.md и DESIGN.md. Сверяй изменения с требованиями MVP.
 - Держи интерфейс в src/components, общие типы в src/types, источники треков в src/services/songProviders, а команды Tauri в src-tauri.
