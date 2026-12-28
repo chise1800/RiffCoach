@@ -1,6 +1,7 @@
-# Правила работы с Overdrive Lab
+# Правила работы с RiffCoach
 
-- Перед изменениями прочитай README.md, docs/requirements.md и DESIGN.md. Сверяй изменения с требованиями MVP.
+- Сначала изучи структуру репозитория и существующие файлы, включая README.md, docs/requirements.md и DESIGN.md.
+- Перед правками напиши краткий план. Вноси точечные изменения и меняй конфигурацию только по запросу.
 - Держи интерфейс в src/components, общие типы в src/types, источники треков в src/services/songProviders, а команды Tauri в src-tauri.
 - Предусмотри отдельные провайдеры LocalStarterProvider, RemoteCatalogProvider и UserImportProvider. UI должен работать с общим контрактом провайдеров.
 - Проверяй форматы и пути импортируемых файлов до передачи в alphaTab. Ограничивай разрешения Tauri задачами приложения.
