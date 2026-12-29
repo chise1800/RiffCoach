@@ -1,11 +1,14 @@
 import { AlphaTabApi, StaveProfile, synth } from '@coderline/alphatab';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { buildHighwayScore, type HighwayScore } from '../services/highway/score';
 import { initialView, LiveScoring } from '../services/highway/LiveScoring';
 import type { SharedAudioInput } from '../services/audio/SharedAudioInput';
 import type { PracticeStore } from '../services/PracticeStore';
 import type { TrackItem } from '../types/library';
 import { HighwayCanvas } from './HighwayCanvas';
+import { RiffRepeater } from './RiffRepeater';
+import { measureRange, nextLoopSpeed, type LoopRange } from '../services/highway/repeater';
+import type { ScoreStats } from '../services/highway/judge';
 
 interface TabPlayerProps {
   fileBuffer: ArrayBuffer;
@@ -27,6 +30,25 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
   const [highway, setHighway] = useState<{ api: AlphaTabApi; score: HighwayScore; scoring: LiveScoring } | null>(null);
   const [view, setView] = useState(initialView);
   const [game, setGame] = useState(true);
+  const [loop, setLoop] = useState<LoopRange | null>(null);
+  const [autoSpeed, setAutoSpeed] = useState(false);
+  const [lastAccuracy, setLastAccuracy] = useState<number>();
+  const [speedNotice, setSpeedNotice] = useState('');
+
+  const onLoopComplete = useEffectEvent((stats: ScoreStats, targets: number) => {
+    setLastAccuracy(stats.hits + stats.misses ? stats.accuracy : undefined);
+    const next = nextLoopSpeed(speed, autoSpeed, stats, targets);
+    if (next > speed) {
+      changeSpeed(next);
+      setSpeedNotice(`${speed}% → ${next}%`);
+    }
+  });
+
+  useEffect(() => {
+    if (!speedNotice) return;
+    const timer = window.setTimeout(() => setSpeedNotice(''), 1800);
+    return () => window.clearTimeout(timer);
+  }, [speedNotice]);
 
   useEffect(() => {
     const element = scoreElement.current;
@@ -52,8 +74,9 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
         if (player !== apiRef.current) return;
         session?.dispose();
         setView(initialView);
+        setLoop(null);
         const score = buildHighwayScore(player, file);
-        session = score ? new LiveScoring(player, score, input, setView, practice, track) : undefined;
+        session = score ? new LiveScoring(player, score, input, setView, practice, track, onLoopComplete) : undefined;
         setHighway(score && session ? { api: player, score, scoring: session } : null);
       });
       api.scoreLoaded.on((score) => setTempo(score.tempo));
@@ -95,6 +118,14 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
   const scoring = highway?.scoring;
   const { mode, stats, finished } = view;
   const connecting = mode === 'starting';
+
+  function changeLoop(range: LoopRange | null) {
+    scoring?.setLoop(range);
+    setLoop(range);
+    setLastAccuracy(undefined);
+    setSpeedNotice('');
+  }
+
   return (
     <>
       <div className="transport" aria-label="Управление воспроизведением">
@@ -102,7 +133,12 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
           onClick={() => scoring ? scoring.playPause() : apiRef.current?.playPause()}>
           {playing ? 'Пауза' : 'Играть'}
         </button>
-        <button className="stop" disabled={!canPlay} onClick={() => scoring ? scoring.stop() : apiRef.current?.stop()}>Стоп</button>
+        <button className="stop" disabled={!canPlay} onClick={() => {
+          setSpeedNotice('');
+          setLastAccuracy(undefined);
+          if (scoring) scoring.stop();
+          else apiRef.current?.stop();
+        }}>Стоп</button>
         <label className="speed">
           Скорость
           <input
@@ -116,7 +152,11 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
         {highway && (
           <div role="group" className="view-switch" aria-label="Вид партитуры">
             <button aria-pressed={game} onClick={() => setGame(true)}>Игра</button>
-            <button aria-pressed={!game} onClick={() => { scoring?.disable(); setGame(false); }}>Табы</button>
+            <button aria-pressed={!game} onClick={() => {
+              scoring?.disable();
+              if (loop) changeLoop(null);
+              setGame(false);
+            }}>Табы</button>
           </div>
         )}
         <output className="tempo" aria-label="Текущий темп">
@@ -126,7 +166,15 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
       {error && <p role="alert" className="message">{error}</p>}
       {!ready && !error && <p role="status" className="message">Подготовка воспроизведения…</p>}
       {showGame && (
-        <HighwayCanvas {...highway} toggle={
+        <HighwayCanvas {...highway} loop={loop} toggle={<>
+          <button className="loop-toggle" aria-label="Петля (Riff Repeater)" title="Петля (Riff Repeater)"
+            aria-pressed={!!loop} aria-expanded={!!loop} aria-controls={loop ? 'riff-repeater' : undefined}
+            disabled={!canPlay} onClick={() => changeLoop(loop ? null : measureRange(highway.score, 1, highway.score.measures.length))}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="m15 2 4 4-4 4M19 6H7a4 4 0 0 0-4 4v3m6 9-4-4 4-4M5 18h12a4 4 0 0 0 4-4v-3" />
+            </svg>
+            <span>Петля</span>
+          </button>
           <button className="score-toggle" aria-label="Режим оценки / Микрофон" aria-pressed={mode !== 'off'}
             title="Оценка игры через выбранный в тюнере аудиовход" disabled={!canPlay} onClick={() => scoring?.toggle()}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -135,7 +183,13 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
             </svg>
             {connecting ? 'Подключение…' : mode === 'live' ? 'Оценка · Микрофон' : mode === 'armed' ? 'Оценка · При старте' : 'Оценка'}
           </button>
-        }>
+        </>}>
+          {loop && (
+            <RiffRepeater loop={loop} measures={highway.score.measures.length}
+              onChange={(start, end) => changeLoop(measureRange(highway.score, start, end))}
+              autoSpeed={autoSpeed} onAutoSpeed={setAutoSpeed} scoringEnabled={mode !== 'off'}
+              accuracy={lastAccuracy} speedNotice={speedNotice} />
+          )}
           {view.error && <p className="score-error" role="alert">{view.error}</p>}
           {mode !== 'off' && (
             <div className="score-hud" role="group" aria-label="Результат игры">

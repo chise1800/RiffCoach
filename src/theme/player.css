@@ -197,15 +197,94 @@
   pointer-events: none;
 }
 
-.highway-progress .score-toggle {
-  --accent: var(--green);
+.highway-progress :is(.score-toggle, .loop-toggle), .repeater .auto-speed {
   min-height: 32px;
   gap: 0.35rem;
   padding: 0.3rem 0.6rem;
   font-size: 0.84rem;
 }
 
-.score-toggle svg { width: 16px; height: 16px; }
+.score-toggle { --accent: var(--green); }
+.score-toggle svg, .loop-toggle svg { width: 16px; height: 16px; }
+.loop-toggle, .repeater { --accent: var(--blue); }
+.loop-region {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  border: 1px solid var(--blue);
+  border-inline-width: 2px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--blue) 28%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--blue) 30%, transparent);
+}
+
+.repeater, .loop-bounds {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: var(--label);
+  font-size: 0.85rem;
+  color: var(--copy);
+  text-transform: uppercase;
+}
+
+.repeater {
+  flex-wrap: wrap;
+  padding: 0.5rem 3%;
+  border-top: var(--hairline);
+  background: color-mix(in srgb, var(--blue) 7%, var(--surface));
+}
+
+.loop-bounds select {
+  font: var(--reading);
+  background: var(--base);
+  padding-inline: 0.45rem;
+  min-width: 3.2rem;
+  height: 32px;
+}
+
+.loop-result { margin-left: auto; position: relative; }
+.loop-result:empty { display: none; }
+.repeater b { color: var(--primary); font: var(--reading); }
+.repeater .auto-speed { --accent: var(--yellow); }
+.speed-notice {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  min-width: 100%;
+  text-align: center;
+  pointer-events: none;
+  transform: translateY(-50%);
+  padding: 0.35rem 0.5rem;
+  white-space: nowrap;
+  background: var(--base);
+  color: var(--yellow);
+  border: 1px solid var(--yellow);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--glow);
+}
+
+@container (max-width: 34rem) {
+  .highway-progress {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.5rem;
+  }
+  .measure-track { grid-row: 1; grid-column: 1 / -1; }
+  .speed-notice span { display: none; }
+}
+
+@container (max-width: 31rem) {
+  .loop-bounds { flex: 1 0 100%; }
+  .loop-bounds select { flex: 1; min-width: 0; }
+  .loop-result { font-size: 0.76rem; }
+  .repeater .auto-speed { font-size: 0.78rem; padding-inline: 0.4rem; }
+}
+
+@container (max-width: 25rem) {
+  .loop-toggle span { display: none; }
+}
+
 .score-error { padding: 0 3% 0.6rem; font-size: 0.9rem; }
 .highway:has(.score-hud) canvas { height: clamp(320px, min(64cqi, 49vh), 510px); }
 

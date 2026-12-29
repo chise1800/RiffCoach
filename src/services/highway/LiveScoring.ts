@@ -4,6 +4,7 @@ import type { PracticeStore } from '../PracticeStore';
 import type { TrackItem } from '../../types/library';
 import { emptyStats, HitJudge, PitchGate, type Judgment, type PitchSample, type ScoreStats } from './judge';
 import type { HighwayScore } from './score';
+import type { LoopRange } from './repeater';
 
 export interface ScoreView {
   mode: 'off' | 'armed' | 'starting' | 'live';
@@ -24,6 +25,8 @@ export class LiveScoring {
   private readonly samples: PitchSample[] = [];
   private unsubscribe?: () => void;
   private pendingPlay = false;
+  private loop: LoopRange | null = null;
+  private awaitingSeek = false;
   private readonly detach: (() => void)[];
   feedback?: Feedback;
 
@@ -34,6 +37,7 @@ export class LiveScoring {
     private readonly publish: (view: ScoreView) => void,
     private readonly practice: PracticeStore,
     private readonly track: TrackItem,
+    private readonly onLoopComplete: (stats: ScoreStats, targets: number) => void,
   ) {
     this.detach = [
       api.playerStateChanged.on(({ state, stopped }) => {
@@ -44,12 +48,28 @@ export class LiveScoring {
           this.update({ mode: 'armed' });
         }
       }),
+      api.playerPositionChanged.on(event => {
+        if (event.isSeek) this.awaitingSeek = false;
+      }),
       api.playerFinished.on(() => {
-        if (!this.active || this.api.isLooping) return;
+        if (!this.active || this.awaitingSeek) return;
+        if (this.loop && this.judge) {
+          // alphaTab sends finished immediately before the automatic seek.
+          // Ignore frames from the previous pass until the audio clock rewinds.
+          this.awaitingSeek = true;
+          this.judge.expireBefore(this.loop.endTick);
+          this.onLoopComplete(this.judge.stats, this.judge.targetCount);
+          this.judge.restart();
+          this.samples.length = 0;
+          this.feedback = undefined;
+          this.update({ stats: emptyStats });
+          return;
+        }
+        if (this.loop || this.api.isLooping) return;
         // alphaTab emits finished before its automatic stop and rewind.
         this.judge?.expireBefore(this.api.playbackRange?.endTick ?? this.score.end);
         this.release();
-        const newRecord = this.practice.complete(this.track, this.view.stats);
+        const newRecord = !this.api.playbackRange && this.practice.complete(this.track, this.view.stats);
         this.update({ mode: 'armed', finished: true, newRecord });
       }),
     ];
@@ -99,6 +119,31 @@ export class LiveScoring {
     this.api.stop();
   }
 
+  setLoop(range: LoopRange | null) {
+    this.loop = range;
+    this.samples.length = 0;
+    this.feedback = undefined;
+    this.judge = this.active ? this.createJudge() : undefined;
+    this.update({ stats: emptyStats, finished: false, newRecord: false });
+    this.awaitingSeek = true;
+    this.api.isLooping = !!range;
+    // Setting the range also positions alphaTab at its first tick. Leaving
+    // practice starts a fresh full track, never a continuation of loop stats.
+    this.api.playbackRange = range ? { startTick: range.startTick, endTick: range.endTick } : null;
+    if (!range) this.api.tickPosition = 0;
+  }
+
+  private createJudge() {
+    const range = this.loop;
+    const groups = range
+      ? this.score.groups.filter(group => group.tick >= range.startTick && group.tick < range.endTick)
+      : this.score.groups;
+    return new HitJudge(groups, (judgment, stats) => {
+      this.feedback = { ...judgment, time: performance.now() };
+      this.update({ stats });
+    });
+  }
+
   private listen(startPlayback: boolean) {
     this.pendingPlay = startPlayback;
     const unsubscribe = this.input.listen({
@@ -111,11 +156,8 @@ export class LiveScoring {
         }
         this.gate = new PitchGate();
         if (!this.judge) {
-          this.judge = new HitJudge(this.score.groups, (judgment, stats) => {
-            this.feedback = { ...judgment, time: performance.now() };
-            this.update({ stats });
-          });
-          this.seek(this.api.tickPosition);
+          this.judge = this.createJudge();
+          this.seek(this.awaitingSeek ? this.loop?.startTick ?? 0 : this.api.tickPosition);
         } else if (!this.pendingPlay) {
           // Device switch: skip notes that passed while awaiting the new stream.
           this.seek(this.api.tickPosition);
@@ -127,7 +169,7 @@ export class LiveScoring {
         }
       },
       reading: ({ frequency, levelDb }, time) => {
-        if (!this.active || this.api.playerState !== synth.PlayerState.Playing) return;
+        if (!this.active || this.awaitingSeek || this.api.playerState !== synth.PlayerState.Playing) return;
         // Keep a small bounded queue if the window is minimized or the UI stalls.
         if (this.samples.length === 12) this.samples.shift();
         this.samples.push({ time, midi: this.gate.read(frequency, levelDb, time) });
@@ -146,11 +188,12 @@ export class LiveScoring {
   seek(tick: number) {
     this.samples.length = 0;
     this.feedback = undefined;
-    this.judge?.seek(tick <= 1 ? 0 : tick);
+    const start = this.loop?.startTick ?? 0;
+    this.judge?.seek(tick <= start + 1 ? start : tick);
   }
 
   frame(tick: number, rate: number, now: number) {
-    if (!this.active || !this.judge) return;
+    if (!this.active || this.awaitingSeek || !this.judge) return;
     this.judge.advanceFrame(tick, rate, now, this.samples, this.practice.latencyMs);
     this.samples.length = 0;
     if (this.feedback && now - this.feedback.time > 480) this.feedback = undefined;

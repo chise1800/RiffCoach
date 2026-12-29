@@ -67,6 +67,14 @@ export class HitJudge {
     this.report = report;
   }
 
+  get targetCount() { return this.groups.length; }
+
+  restart() {
+    this.decided.clear();
+    this.cursor = 0;
+    this.stats = emptyStats;
+  }
+
   seek(tick: number) {
     let low = 0;
     let high = this.groups.length;

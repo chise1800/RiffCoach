@@ -2,17 +2,19 @@ import { synth, type AlphaTabApi } from '@coderline/alphatab';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { LiveScoring } from '../services/highway/LiveScoring';
 import { upperBound, type HighwayScore } from '../services/highway/score';
+import type { LoopRange } from '../services/highway/repeater';
 import { createScene } from './highway/scene';
 
 interface HighwayProps {
   api: AlphaTabApi;
   score: HighwayScore;
   scoring: LiveScoring;
+  loop: LoopRange | null;
   toggle: ReactNode;
   children: ReactNode;
 }
 
-export function HighwayCanvas({ api, score, scoring, toggle, children }: HighwayProps) {
+export function HighwayCanvas({ api, score, scoring, loop, toggle, children }: HighwayProps) {
   const surface = useRef<HTMLCanvasElement>(null);
   const progress = useRef<HTMLInputElement>(null);
   const counter = useRef<HTMLSpanElement>(null);
@@ -23,7 +25,7 @@ export function HighwayCanvas({ api, score, scoring, toggle, children }: Highway
     const label = counter.current!;
     let draw: ReturnType<typeof createScene> | undefined;
     let playing = api.playerState === synth.PlayerState.Playing;
-    let tick = api.tickPosition;
+    let tick = loop?.startTick ?? api.tickPosition;
     let rate = score.division * (api.player?.currentPosition.modifiedTempo || 120) / 60000;
     let sampleTime = performance.now();
     let lastMeasure = -1;
@@ -34,9 +36,10 @@ export function HighwayCanvas({ api, score, scoring, toggle, children }: Highway
     // a delayed or suspended audio device must not let the scene run ahead.
     function position(now: number) {
       // The sequencer can report tick 1 for time zero after loading a track.
-      if (!playing && tick === 1) return 0;
+      if (!playing && tick === 1 && !loop?.startTick) return 0;
       const elapsed = playing ? Math.max(0, Math.min(120, now - sampleTime)) : 0;
-      return Math.min(score.end, tick + elapsed * rate);
+      const current = tick + elapsed * rate;
+      return loop ? Math.max(loop.startTick, Math.min(loop.endTick - 1, current)) : Math.min(score.end, current);
     }
 
     function render() {
@@ -73,14 +76,14 @@ export function HighwayCanvas({ api, score, scoring, toggle, children }: Highway
     });
     const offState = api.playerStateChanged.on(event => {
       playing = event.state === synth.PlayerState.Playing;
-      tick = event.stopped ? 0 : api.tickPosition;
+      tick = event.stopped ? loop?.startTick ?? 0 : api.tickPosition;
       sampleTime = performance.now();
       invalidate();
     });
 
     function resize() {
       if (disposed || !canvas.clientWidth || !canvas.clientHeight) return;
-      draw = createScene(canvas, score);
+      draw = createScene(canvas, score, loop);
       invalidate();
     }
     const observer = new ResizeObserver(resize);
@@ -95,7 +98,7 @@ export function HighwayCanvas({ api, score, scoring, toggle, children }: Highway
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(frame);
     };
-  }, [api, score, scoring]);
+  }, [api, score, scoring, loop]);
 
   return (
     <div className="highway">
@@ -104,10 +107,16 @@ export function HighwayCanvas({ api, score, scoring, toggle, children }: Highway
         <div className="measure-track">
           <input type="range" ref={progress} aria-label="Позиция в треке" min={0} max={score.end}
             defaultValue={0} onChange={event => {
-              const tick = event.currentTarget.valueAsNumber;
+              const requested = event.currentTarget.valueAsNumber;
+              const tick = loop ? Math.max(loop.startTick, Math.min(loop.endTick - 1, requested)) : requested;
+              event.currentTarget.valueAsNumber = tick;
               scoring.seek(tick);
               api.tickPosition = tick;
             }} />
+          {loop && <span className="loop-region" aria-hidden="true" style={{
+            left: `${loop.startTick * 100 / score.end}%`,
+            width: `${(loop.endTick - loop.startTick) * 100 / score.end}%`,
+          }} />}
           <svg aria-hidden="true" viewBox={`0 0 ${score.end} 1`} preserveAspectRatio="none">
             <path d={score.measures.filter((_, i) => i && i % Math.ceil(score.measures.length / 80) === 0)
               .map(tick => `M${tick} 0V1`).join(' ')}

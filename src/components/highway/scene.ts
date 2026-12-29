@@ -1,6 +1,7 @@
 import { standardTuning } from '../../services/audio/noteUtils';
 import type { Feedback } from '../../services/highway/LiveScoring';
 import { upperBound, type HighwayScore } from '../../services/highway/score';
+import { loopPreview, type LoopRange } from '../../services/highway/repeater';
 
 type Pen = CanvasRenderingContext2D;
 const horizon = 5.5; // quarter notes
@@ -30,7 +31,8 @@ function glow(c: Pen, x: number, y: number, w: number, h: number, color: string)
 }
 
 // Cache the lights, speaker cabinets, road and neck at native resolution.
-export function createScene(canvas: HTMLCanvasElement, score: HighwayScore) {
+export function createScene(canvas: HTMLCanvasElement, timeline: HighwayScore, loop: LoopRange | null) {
+  const score = loop ? loopPreview(timeline, loop, horizon * timeline.division) : timeline;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   const ratio = window.devicePixelRatio || 1;
