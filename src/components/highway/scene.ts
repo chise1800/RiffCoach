@@ -1,4 +1,5 @@
 import { standardTuning } from '../../services/audio/noteUtils';
+import type { Feedback } from '../../services/highway/LiveScoring';
 import { upperBound, type HighwayScore } from '../../services/highway/score';
 
 type Pen = CanvasRenderingContext2D;
@@ -227,7 +228,41 @@ export function createScene(canvas: HTMLCanvasElement, score: HighwayScore) {
     c.globalAlpha = 1;
   }
 
-  return (tick: number, ticksPerMs: number, playing: boolean) => {
+  function reaction({ grade, note, time, offsetMs }: Feedback) {
+    const elapsed = performance.now() - time;
+    const age = Math.min(1, elapsed / 240);
+    const x = note.fret ? xAt(1, note.fret - 0.5) : cx;
+    const y = hit + note.lane * spacing;
+    const color = colors[note.lane];
+    if (grade === 'miss') {
+      c.globalAlpha = (1 - age) * 0.82;
+      line(c, edge, y, w - edge, y, base, spacing * 0.8);
+      line(c, edge, y, w - edge, y, red, 3);
+      glow(c, x, y, note.fret ? fretWidth : cx, spacing * 1.25, red);
+    } else if (age < 1) {
+      burst(x, y, color, age);
+    }
+    const tint = grade === 'miss' ? token('danger') : grade === 'perfect' ? gold : green;
+    const label = grade === 'miss' ? 'МИМО' : grade === 'perfect' ? 'PERFECT!' :
+      Math.abs(offsetMs) <= 120 ? 'GOOD!' : offsetMs < 0 ? 'GOOD! · РАНО' : 'GOOD! · ПОЗДНО';
+    const top = hit - 44 - 11 * age;
+    c.globalAlpha = Math.max(0, Math.min(1, (480 - elapsed) / 180));
+    c.font = '700 20px ' + font;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const width = c.measureText(label).width + 36;
+    c.fillStyle = base + 'ec';
+    c.fillRect(cx - width / 2, top - 16, width, 34);
+    line(c, cx - width / 2, top + 18, cx + width / 2, top + 18, tint, 2);
+    c.shadowColor = tint;
+    c.shadowBlur = 8 * ratio;
+    c.fillStyle = tint;
+    c.fillText(label, cx, top);
+    c.shadowBlur = 0;
+    c.globalAlpha = 1;
+  }
+
+  return (tick: number, ticksPerMs: number, playing: boolean, live: boolean, feedback?: Feedback) => {
     c.clearRect(0, 0, w, h);
     c.drawImage(back, 0, 0, w, h);
     const limit = tick + horizon * score.division;
@@ -274,7 +309,7 @@ export function createScene(canvas: HTMLCanvasElement, score: HighwayScore) {
       }
       for (const { x, y, size, note } of blocks) {
         const color = colors[note.lane];
-        if (playing && age >= 0) burst(x, y, color, age);
+        if (playing && !live && age >= 0) burst(x, y, color, age);
         c.globalAlpha = opacity;
         if (note.fret && distance < 1.25) {
           const target = xAt(1, note.fret - 0.5);
@@ -288,5 +323,6 @@ export function createScene(canvas: HTMLCanvasElement, score: HighwayScore) {
       }
       c.globalAlpha = 1;
     }
+    if (playing && live && feedback) reaction(feedback);
   };
 }

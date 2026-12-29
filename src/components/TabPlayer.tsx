@@ -1,14 +1,17 @@
 import { AlphaTabApi, StaveProfile, synth } from '@coderline/alphatab';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { buildHighwayScore, type HighwayScore } from '../services/highway/score';
+import { initialView, LiveScoring } from '../services/highway/LiveScoring';
+import type { SharedAudioInput } from '../services/audio/SharedAudioInput';
 import { HighwayCanvas } from './HighwayCanvas';
 
 interface TabPlayerProps {
   fileBuffer: ArrayBuffer;
   bpm?: number;
+  input: SharedAudioInput;
 }
 
-export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
+export function TabPlayer({ fileBuffer, bpm, input }: TabPlayerProps) {
   const scoreElement = useRef<HTMLDivElement>(null);
   const scrollElement = useRef<HTMLDivElement>(null);
   const apiRef = useRef<AlphaTabApi | null>(null);
@@ -18,7 +21,8 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
   const [metronome, setMetronome] = useState(false);
   const [tempo, setTempo] = useState<number | undefined>(bpm);
   const [error, setError] = useState('');
-  const [highway, setHighway] = useState<{ api: AlphaTabApi; score: HighwayScore } | null>(null);
+  const [highway, setHighway] = useState<{ api: AlphaTabApi; score: HighwayScore; scoring: LiveScoring } | null>(null);
+  const [view, setView] = useState(initialView);
   const [game, setGame] = useState(true);
 
   useEffect(() => {
@@ -27,6 +31,7 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
     if (!element || !scroller) return;
 
     let api: AlphaTabApi | undefined;
+    let session: LiveScoring | undefined;
     try {
       const base = import.meta.env.BASE_URL;
       api = new AlphaTabApi(element, {
@@ -42,8 +47,11 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
       const player = api;
       player.midiLoad.on(file => {
         if (player !== apiRef.current) return;
+        session?.dispose();
+        setView(initialView);
         const score = buildHighwayScore(player, file);
-        setHighway(score ? { api: player, score } : null);
+        session = score ? new LiveScoring(player, score, input, setView) : undefined;
+        setHighway(score && session ? { api: player, score, scoring: session } : null);
       });
       api.scoreLoaded.on((score) => setTempo(score.tempo));
       api.playerReady.on(() => setReady(true));
@@ -51,17 +59,21 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
       api.playerPositionChanged.on(({ originalTempo }) => {
         if (originalTempo > 0) setTempo(originalTempo);
       });
-      api.error.on(() => setError('Не удалось открыть партитуру или запустить плеер.'));
+      api.error.on(() => {
+        session?.disable();
+        setError('Не удалось открыть партитуру или запустить плеер.');
+      });
       if (!api.load(fileBuffer)) setError('Формат партитуры не распознан.');
     } catch {
       setError('Не удалось инициализировать плеер.');
     }
 
     return () => {
+      session?.dispose();
       apiRef.current = null;
       api?.destroy();
     };
-  }, [fileBuffer]);
+  }, [fileBuffer, input]);
 
   function changeSpeed(value: number) {
     const api = apiRef.current;
@@ -77,13 +89,17 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
 
   const canPlay = ready && !error;
   const showGame = game && !!highway && !error;
+  const scoring = highway?.scoring;
+  const { mode, stats, finished } = view;
+  const connecting = mode === 'starting';
   return (
     <>
       <div className="transport" aria-label="Управление воспроизведением">
-        <button className="primary" data-playing={playing} disabled={!canPlay} onClick={() => apiRef.current?.playPause()}>
+        <button className="primary" data-playing={playing} disabled={!canPlay || (connecting && !playing)}
+          onClick={() => scoring ? scoring.playPause() : apiRef.current?.playPause()}>
           {playing ? 'Пауза' : 'Играть'}
         </button>
-        <button className="stop" disabled={!canPlay} onClick={() => apiRef.current?.stop()}>Стоп</button>
+        <button className="stop" disabled={!canPlay} onClick={() => scoring ? scoring.stop() : apiRef.current?.stop()}>Стоп</button>
         <label className="speed">
           Скорость
           <input
@@ -97,7 +113,7 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
         {highway && (
           <div role="group" className="view-switch" aria-label="Вид партитуры">
             <button aria-pressed={game} onClick={() => setGame(true)}>Игра</button>
-            <button aria-pressed={!game} onClick={() => setGame(false)}>Табы</button>
+            <button aria-pressed={!game} onClick={() => { scoring?.disable(); setGame(false); }}>Табы</button>
           </div>
         )}
         <output className="tempo" aria-label="Текущий темп">
@@ -106,7 +122,45 @@ export function TabPlayer({ fileBuffer, bpm }: TabPlayerProps) {
       </div>
       {error && <p role="alert" className="message">{error}</p>}
       {!ready && !error && <p role="status" className="message">Подготовка воспроизведения…</p>}
-      {showGame && <HighwayCanvas {...highway} />}
+      {showGame && (
+        <HighwayCanvas {...highway} toggle={
+          <button className="score-toggle" aria-label="Режим оценки / Микрофон" aria-pressed={mode !== 'off'}
+            title="Оценка игры через выбранный в тюнере аудиовход" disabled={!canPlay} onClick={() => scoring?.toggle()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="13" rx="3" />
+              <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+            </svg>
+            {connecting ? 'Подключение…' : mode === 'live' ? 'Оценка · Микрофон' : mode === 'armed' ? 'Оценка · При старте' : 'Оценка'}
+          </button>
+        }>
+          {view.error && <p className="score-error" role="alert">{view.error}</p>}
+          {mode !== 'off' && (
+            <div className="score-hud" role="group" aria-label="Результат игры">
+              <span>Очки <b>{stats.score}</b></span>
+              <span>Комбо <b>×{stats.combo}</b></span>
+              <span>Множитель <b>×{stats.multiplier}</b></span>
+              <span>Точность <b>{stats.hits + stats.misses ? stats.accuracy + '%' : '—'}</b></span>
+            </div>
+          )}
+          {finished && (
+            <section className="score-results" aria-label="Итоги трека">
+              <h2>Итоги трека</h2>
+              <strong>{stats.accuracy}%</strong>
+              <span>Точность</span>
+              <div className="score-details">
+                <span>Попадания <b>{stats.hits}</b></span>
+                <span>Промахи <b>{stats.misses}</b></span>
+                <span>Макс. комбо <b>×{stats.maxCombo}</b></span>
+                <span>Очки <b>{stats.score}</b></span>
+              </div>
+              <div className="score-actions">
+                <button className="primary" onClick={() => scoring?.playPause()}>Играть снова</button>
+                <button onClick={() => scoring?.stop()}>Закрыть</button>
+              </div>
+            </section>
+          )}
+        </HighwayCanvas>
+      )}
       <div className="score-scroll" aria-hidden={showGame} inert={showGame} ref={scrollElement}>
         <div ref={scoreElement} />
       </div>

@@ -28,7 +28,7 @@ export class AudioInputService {
 
   async start(
     deviceId: string,
-    onReading: (reading: AudioReading) => void,
+    onReading: (reading: AudioReading, capturedAt: number) => void,
     onEnded: () => void,
   ): Promise<boolean> {
     this.stop();
@@ -75,6 +75,7 @@ export class AudioInputService {
       analyser.fftSize = 2 ** Math.round(Math.log2(context.sampleRate * 0.085));
       source.connect(analyser);
       const frame = new Float32Array(analyser.fftSize);
+      const halfWindowMs = frame.length * 500 / context.sampleRate;
       const detector = new PitchDetector(context.sampleRate, frame.length);
       const handleEnded = () => {
         this.stop();
@@ -83,6 +84,8 @@ export class AudioInputService {
       track.addEventListener('ended', handleEnded, { once: true });
       timer = setInterval(() => {
         analyser.getFloatTimeDomainData(frame);
+        // Timestamp the center of the YIN analysis window, before doing the analysis.
+        const capturedAt = performance.now() - halfWindowMs;
         let sum = 0;
         let squareSum = 0;
         for (const sample of frame) {
@@ -91,7 +94,7 @@ export class AudioInputService {
         }
         const rms = Math.sqrt(Math.max(0, squareSum / frame.length - (sum / frame.length) ** 2));
         const levelDb = Math.max(meterFloor, Math.min(0, 20 * Math.log10(rms)));
-        onReading({ levelDb, frequency: levelDb >= pitchThreshold ? detector.detect(frame) : null });
+        onReading({ levelDb, frequency: levelDb >= pitchThreshold ? detector.detect(frame) : null }, capturedAt);
       }, updateIntervalMs);
       const release = this.release;
       this.release = () => {

@@ -1,30 +1,15 @@
-import { useEffect, useState } from 'react';
-import { AudioInputService, type AudioReading } from '../services/audio/AudioInputService';
+import { useEffect, useRef, useState } from 'react';
+import type { AudioReading } from '../services/audio/AudioInputService';
+import type { SharedAudioInput } from '../services/audio/SharedAudioInput';
 import { centsBetween, frequencyForMidi, nearestNote, standardTuning } from '../services/audio/noteUtils';
 
 const silent: AudioReading = { levelDb: -60, frequency: null };
 const tuningTolerance = 5;
 
-function inputError(error: unknown): string {
-  switch (error instanceof DOMException ? error.name : '') {
-    case 'NotAllowedError':
-    case 'SecurityError':
-      return 'Доступ к микрофону отклонён. Разрешите его в настройках приложения или системы.';
-    case 'NotFoundError':
-    case 'OverconstrainedError':
-      return 'Аудиовход не найден. Подключите устройство или выберите другой вход.';
-    case 'NotReadableError':
-    case 'AbortError':
-      return 'Не удалось открыть аудиовход. Проверьте, доступен ли он другим приложениям.';
-    default:
-      return error instanceof Error ? error.message : 'Не удалось открыть аудиовход.';
-  }
-}
-
-export function TunerPanel() {
-  const [input] = useState(() => new AudioInputService());
+export function TunerPanel({ input }: { input: SharedAudioInput }) {
+  const unsubscribe = useRef<(() => void) | undefined>(undefined);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
-  const [deviceId, setDeviceId] = useState('');
+  const [deviceId, setDeviceId] = useState(input.deviceId);
   const [status, setStatus] = useState<'off' | 'starting' | 'on'>('off');
   const [error, setError] = useState('');
   const [reading, setReading] = useState(silent);
@@ -45,29 +30,26 @@ export function TunerPanel() {
     };
   }, [input, status]);
 
-  useEffect(() => () => input.stop(), [input]);
+  useEffect(() => () => unsubscribe.current?.(), [input]);
 
   function stopCapture() {
-    input.stop();
+    unsubscribe.current?.();
     setStatus('off');
     setReading(silent);
   }
 
-  async function startCapture(selectedDevice: string) {
-    setStatus('starting');
+  function startCapture() {
     setError('');
     setReading(silent);
-    try {
-      const started = await input.start(selectedDevice, setReading, () => {
+    unsubscribe.current = input.listen({
+      status: setStatus,
+      reading: setReading,
+      error: message => {
         setStatus('off');
         setReading(silent);
-        setError('Аудиовход отключён. Выберите доступное устройство и включите микрофон.');
-      });
-      if (started) setStatus('on');
-    } catch (cause) {
-      setStatus('off');
-      setError(inputError(cause));
-    }
+        setError(message);
+      },
+    });
   }
 
   const frequency = reading.frequency;
@@ -91,7 +73,8 @@ export function TunerPanel() {
           <select value={deviceId} disabled={status === 'starting'} onChange={(event) => {
             const chosen = event.currentTarget.value;
             setDeviceId(chosen);
-            if (status === 'on') void startCapture(chosen);
+            setReading(silent);
+            input.select(chosen);
           }}>
             <option value="">Устройство по умолчанию</option>
             {devices.filter((device) => device.deviceId !== 'default').map((device, index) => (
@@ -105,7 +88,7 @@ export function TunerPanel() {
           </select>
         </label>
         <button className={status === 'off' ? 'primary' : undefined} onClick={() => {
-          if (status === 'off') void startCapture(deviceId);
+          if (status === 'off') startCapture();
           else stopCapture();
         }}>
           {status === 'off' ? 'Включить микрофон' : status === 'starting' ? 'Отменить подключение' : 'Выключить микрофон'}

@@ -2252,7 +2252,7 @@ dependencies = [
 
 [[package]]
 name = "riffcoach"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "tauri",
  "tauri-build",

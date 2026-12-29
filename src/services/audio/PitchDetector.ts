@@ -1,5 +1,6 @@
 const minFrequency = 60;
-const maxFrequency = 1000;
+// Include the high E string up to fret 24 (E6, ~1319 Hz) and its tuning margin.
+const maxFrequency = 1400;
 const yinThreshold = 0.15;
 const maxDifference = 0.24;
 

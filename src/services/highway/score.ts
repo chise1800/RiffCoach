@@ -5,6 +5,7 @@ export interface HighwayNote {
   lane: number;
   fret: number;
   dead: boolean;
+  midi: number;
 }
 
 export interface HighwayScore {
@@ -21,12 +22,12 @@ function position(note: model.Note, used: Set<number>): HighwayNote | null {
   if (note.isTieDestination || note.isPercussion) return null;
   if (note.isStringed && Number.isInteger(note.string) && note.string >= 1 && note.string <= 6 &&
     Number.isInteger(note.fret) && note.fret >= 0 && note.fret <= 36) {
-    return { lane: note.string - 1, fret: note.fret, dead: note.isDead };
+    return { lane: note.string - 1, fret: note.fret, dead: note.isDead, midi: note.realValue };
   }
   // Pitched MusicXML can omit technical/string and technical/fret entirely.
   for (let lane = 5; lane >= 0; lane--) {
     const fret = note.realValue - standardTuning[lane].midi;
-    if (!used.has(lane) && fret >= 0 && fret <= 24) return { lane, fret, dead: note.isDead };
+    if (!used.has(lane) && fret >= 0 && fret <= 24) return { lane, fret, dead: note.isDead, midi: note.realValue };
   }
   return null;
 }

@@ -157,7 +157,7 @@
 }
 .transport .view-switch [aria-pressed="false"]:hover { color: var(--primary); }
 
-.highway { background-color: var(--base); }
+.highway { position: relative; background-color: var(--base); }
 .highway canvas {
   display: block;
   width: 100%;
@@ -195,6 +195,95 @@
   height: 8px;
   color: var(--base);
   pointer-events: none;
+}
+
+.highway-progress .score-toggle {
+  --accent: var(--green);
+  min-height: 32px;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.84rem;
+}
+
+.score-toggle svg { width: 16px; height: 16px; }
+.score-error { padding: 0 3% 0.6rem; font-size: 0.9rem; }
+.highway:has(.score-hud) canvas { height: clamp(320px, min(64cqi, 49vh), 510px); }
+
+.score-hud, .score-details {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  font: var(--label);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  color: var(--copy);
+  text-align: center;
+}
+
+.score-hud {
+  padding: 0.6rem 0;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--yellow) 8%, transparent), transparent 40%),
+    var(--panel);
+  border-block: var(--hairline);
+  backdrop-filter: var(--frost);
+}
+
+:is(.score-hud, .score-details) span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+:is(.score-hud, .score-details) span + span { border-left: var(--hairline); }
+:is(.score-hud, .score-details) b {
+  color: var(--primary);
+  font: var(--reading);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-hud span:first-child b, .score-details span:last-child b { color: var(--yellow); }
+.score-hud span:last-child b, .score-details span:first-child b { color: var(--green); }
+.score-details span:nth-child(2) b { color: var(--danger); }
+
+.score-results {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: var(--spotlights), var(--panel);
+  backdrop-filter: var(--frost);
+  border-top: 2px solid var(--yellow);
+}
+
+.score-results h2 { font-size: 1.45rem; letter-spacing: 0.08em; }
+.score-results strong {
+  font: 800 clamp(3.25rem, 12cqi, 6rem)/1.12 var(--body);
+  color: var(--yellow);
+  margin-top: 1rem;
+  text-shadow: var(--glow);
+}
+.score-results > span { font: var(--label); text-transform: uppercase; color: var(--copy); }
+.score-details {
+  width: 94%;
+  padding-block: 1rem;
+  margin-block: 1.4rem;
+  border-block: var(--hairline);
+  background: var(--surface);
+}
+.score-details span { flex-direction: column; }
+.score-details b { font-size: 1.2rem; }
+.score-actions { display: flex; gap: 0.6rem; }
+
+@container (max-width: 35rem) {
+  .score-hud span { flex-direction: column; gap: 0.15rem; }
+}
+@container (max-width: 26rem) {
+  .score-hud, .score-details { font-size: 0.72rem; }
+  .highway-progress { gap: 0.5rem; font-size: 0.78rem; }
+  .highway-progress .score-toggle { font-size: 0.75rem; padding-inline: 0.35rem; }
+  .score-actions button { font-size: 0.875rem; padding-inline: 0.7rem; }
 }
 
 /* alphaTab sets explicit ink colors for light paper in the generated SVG. */
@@ -251,7 +340,7 @@
 @container (max-width: 45rem) {
   .transport:has(.view-switch) button { font-size: 0.875rem; padding-inline: 0.48rem; gap: 0.36rem; }
   .transport:has(.view-switch) .primary { min-width: 5.1rem; }
-  .transport:has(.view-switch) .speed { margin-inline: 0; font-size: 0.8rem; }
+  .transport:has(.view-switch) .speed { margin-inline: 0; font-size: 0.77rem; }
   .transport:has(.view-switch) :is(.speed span, .tempo) { font-size: 0.8125rem; }
 }
 

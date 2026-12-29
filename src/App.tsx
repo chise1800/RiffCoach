@@ -3,6 +3,7 @@ import { LibraryPanel } from './components/LibraryPanel';
 import { MetronomePanel } from './components/MetronomePanel';
 import { TabPlayer } from './components/TabPlayer';
 import { TunerPanel } from './components/TunerPanel';
+import { SharedAudioInput } from './services/audio/SharedAudioInput';
 import { LibraryManager } from './services/songProviders/LibraryManager';
 import { LocalStarterProvider } from './services/songProviders/LocalStarterProvider';
 import { RemoteCatalogProvider } from './services/songProviders/RemoteCatalogProvider';
@@ -21,6 +22,7 @@ export function App() {
     userImports,
   ]));
   const [tunerOpen, setTunerOpen] = useState(false);
+  const [input] = useState(() => new SharedAudioInput());
   const [metronomeOpen, setMetronomeOpen] = useState(false);
   const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
   const [activeTrack, setActiveTrack] = useState<TrackItem>();
@@ -97,7 +99,7 @@ export function App() {
           </button>
         </div>
       </header>
-      {tunerOpen && <TunerPanel />}
+      {tunerOpen && <TunerPanel input={input} />}
       {metronomeOpen && <MetronomePanel />}
       <div className="workspace">
         <div className="library-column">
@@ -118,7 +120,7 @@ export function App() {
             <p className="message">Файл MIDI добавлен. Для табулатуры откройте версию в MusicXML или Guitar Pro.</p>
           )}
           {fileBuffer && activeTrack?.format !== 'mid' && (
-            <TabPlayer key={request.current} fileBuffer={fileBuffer} bpm={activeTrack?.bpm} />
+            <TabPlayer key={request.current} fileBuffer={fileBuffer} bpm={activeTrack?.bpm} input={input} />
           )}
         </section>
         <aside className="coach" aria-labelledby="coach-title">

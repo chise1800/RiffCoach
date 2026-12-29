@@ -1,14 +1,18 @@
 import { synth, type AlphaTabApi } from '@coderline/alphatab';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { LiveScoring } from '../services/highway/LiveScoring';
 import { upperBound, type HighwayScore } from '../services/highway/score';
 import { createScene } from './highway/scene';
 
 interface HighwayProps {
   api: AlphaTabApi;
   score: HighwayScore;
+  scoring: LiveScoring;
+  toggle: ReactNode;
+  children: ReactNode;
 }
 
-export function HighwayCanvas({ api, score }: HighwayProps) {
+export function HighwayCanvas({ api, score, scoring, toggle, children }: HighwayProps) {
   const surface = useRef<HTMLCanvasElement>(null);
   const progress = useRef<HTMLInputElement>(null);
   const counter = useRef<HTMLSpanElement>(null);
@@ -37,8 +41,10 @@ export function HighwayCanvas({ api, score }: HighwayProps) {
 
     function render() {
       frame = 0;
-      const current = position(performance.now());
-      draw?.(current, rate, playing);
+      const now = performance.now();
+      const current = position(now);
+      if (playing) scoring.frame(current, rate, now);
+      draw?.(current, rate, playing, scoring.active, scoring.feedback);
       const measure = Math.max(1, upperBound(score.measures, current, start => start));
       if (measure !== lastMeasure) {
         lastMeasure = measure;
@@ -89,7 +95,7 @@ export function HighwayCanvas({ api, score }: HighwayProps) {
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(frame);
     };
-  }, [api, score]);
+  }, [api, score, scoring]);
 
   return (
     <div className="highway">
@@ -97,14 +103,20 @@ export function HighwayCanvas({ api, score }: HighwayProps) {
         <span ref={counter} />
         <div className="measure-track">
           <input type="range" ref={progress} aria-label="Позиция в треке" min={0} max={score.end}
-            defaultValue={0} onChange={event => { api.tickPosition = event.currentTarget.valueAsNumber; }} />
+            defaultValue={0} onChange={event => {
+              const tick = event.currentTarget.valueAsNumber;
+              scoring.seek(tick);
+              api.tickPosition = tick;
+            }} />
           <svg aria-hidden="true" viewBox={`0 0 ${score.end} 1`} preserveAspectRatio="none">
             <path d={score.measures.filter((_, i) => i && i % Math.ceil(score.measures.length / 80) === 0)
               .map(tick => `M${tick} 0V1`).join(' ')}
               stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           </svg>
         </div>
+        {toggle}
       </div>
+      {children}
       <canvas ref={surface} aria-label="Игровая дорожка с нотами на шести струнах. Для чтения партитуры выберите Табы." />
     </div>
   );
