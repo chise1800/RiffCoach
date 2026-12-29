@@ -30,9 +30,14 @@
   --red: #E62429;
   --yellow: #F7C600;
   --blue: #00A8E8;
+  --cyan: #00C8FF;
   --orange: #FF6B00;
   --green: #4CD964;
   --purple: #9B51E0;
+  --ribbon-sky: #66963B;
+  --ribbon-light: #B8E36A;
+  --ribbon-board: #303338;
+  --ribbon-open: #7A7F87;
 
   --accent: var(--yellow);
   --copy: color-mix(in srgb, var(--secondary) 45%, var(--primary));

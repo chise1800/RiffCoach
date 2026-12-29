@@ -8,6 +8,7 @@
       "format": "musicxml",
       "difficulty": "beginner",
       "bpm": 60,
+      "durationSeconds": 8,
       "techniques": [
         "Открытые струны"
       ],
@@ -24,7 +25,8 @@
       ],
       "coachTip": "Используйте по одному пальцу на лад. Переносите руку на соседнюю струну, сохраняя ровные четверти.",
       "file": "spider_walk.musicxml",
-      "format": "musicxml"
+      "format": "musicxml",
+      "durationSeconds": 21
     },
     {
       "id": "power_chords_e5",
@@ -37,7 +39,8 @@
       ],
       "coachTip": "Ударяйте по двум струнам вместе и глушите соседние. Держите последний аккорд каждого такта две доли.",
       "file": "power_chords_e5.musicxml",
-      "format": "musicxml"
+      "format": "musicxml",
+      "durationSeconds": 10
     },
     {
       "id": "alternate_picking_scale",
@@ -50,7 +53,8 @@
       ],
       "coachTip": "Чередуйте удары вниз и вверх на каждой восьмой, в том числе при смене струны.",
       "file": "alternate_picking_scale.musicxml",
-      "format": "musicxml"
+      "format": "musicxml",
+      "durationSeconds": 8
     },
     {
       "id": "string_crossing",
@@ -63,7 +67,8 @@
       ],
       "coachTip": "Держите медиатор близко к струнам. Смотрите на следующую струну заранее, особенно при переходе через одну.",
       "file": "string_crossing.musicxml",
-      "format": "musicxml"
+      "format": "musicxml",
+      "durationSeconds": 9
     }
   ]
 }

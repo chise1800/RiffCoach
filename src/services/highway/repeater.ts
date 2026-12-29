@@ -35,7 +35,7 @@ export function nextLoopSpeed(
 
 // Extend the drawing timeline just past the seam so the next pass approaches
 // the hit line in advance. These extra onsets never enter the judge.
-export function loopPreview(score: HighwayScore, loop: LoopRange, lookahead: number): HighwayScore {
+export function loopPreview(score: HighwayScore, loop: LoopRange, lookahead: number, lookbehind = 0): HighwayScore {
   const { startTick, endTick } = loop;
   const duration = endTick - startTick;
   if (duration <= 0) return score;
@@ -43,20 +43,22 @@ export function loopPreview(score: HighwayScore, loop: LoopRange, lookahead: num
   const groups = score.groups.filter(group => inside(group.tick));
   const beats = score.beats.filter(inside);
   const measures = score.measures.filter(inside);
-  const preview = { ...score, groups: groups.slice(), beats: beats.slice(), measures: measures.slice() };
-  for (let shift = duration; shift < duration + lookahead; shift += duration) {
+  const preview: HighwayScore = { ...score, groups: [], beats: [], measures: [] };
+  // The horizontal view also needs the previous attack for the incoming arc.
+  for (let shift = -Math.ceil(lookbehind / duration) * duration; shift < duration + lookahead; shift += duration) {
+    const from = startTick - lookbehind - shift;
     const limit = endTick + lookahead - shift;
     for (const group of groups) {
       if (group.tick >= limit) break;
-      preview.groups.push({ tick: group.tick + shift, notes: group.notes });
+      if (group.tick >= from) preview.groups.push(shift ? { ...group, tick: group.tick + shift } : group);
     }
     for (const tick of beats) {
       if (tick >= limit) break;
-      preview.beats.push(tick + shift);
+      if (tick >= from) preview.beats.push(tick + shift);
     }
     for (const tick of measures) {
       if (tick >= limit) break;
-      preview.measures.push(tick + shift);
+      if (tick >= from) preview.measures.push(tick + shift);
     }
   }
   return preview;

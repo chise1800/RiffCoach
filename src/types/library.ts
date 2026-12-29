@@ -3,7 +3,13 @@ export type TechniqueTag = string;
 export type TrackSource = 'starter' | 'import' | 'remote';
 export type TrackFormat = 'gp' | 'gp5' | 'gpx' | 'musicxml' | 'mid';
 
-export interface TrackItem {
+export interface SongDetails {
+  bpm?: number;
+  durationSeconds?: number;
+  tuning?: string;
+}
+
+export interface TrackItem extends SongDetails {
   id: string;
   contentHash?: string;
   title: string;
@@ -11,7 +17,6 @@ export interface TrackItem {
   format: TrackFormat;
   difficulty?: Difficulty;
   techniques: readonly TechniqueTag[];
-  bpm?: number;
   coachTip?: string;
 }
 

@@ -2,6 +2,7 @@
 @import './theme/player.css';
 @import './theme/tuner.css';
 @import './theme/metronome.css';
+@import './theme/menu.css';
 
 * { box-sizing: border-box; }
 
@@ -155,7 +156,7 @@ h1 span { color: var(--yellow); }
   clip-path: polygon(51% 0, 100% 0, 63% 38%, 95% 38%, 18% 100%, 41% 54%, 8% 54%);
 }
 
-.app-header button:not(.practice-toggle)::before {
+.practice-tools button:not(.practice-toggle)::before {
   content: '';
   width: 21px;
   height: 20px;
@@ -165,7 +166,7 @@ h1 span { color: var(--yellow); }
     65% 78%, 65% 100%, 42% 100%, 42% 86%, 17% 86%, 17% 64%, 0 64%);
 }
 
-.app-header button::after {
+.practice-tools button::after {
   content: '';
   width: 6px;
   height: 6px;

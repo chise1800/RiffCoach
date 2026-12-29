@@ -125,7 +125,8 @@ for (const { measures, ...exercise } of exercises) {
   const file = `${exercise.id}.musicxml`;
   const score = renderScore({ ...exercise, measures });
   await writeFile(new URL(file, destination), score);
-  songs.set(exercise.id, { ...exercise, file, format: 'musicxml' });
+  const durationSeconds = Math.round(measures.length * 4 * 60 / exercise.bpm);
+  songs.set(exercise.id, { ...exercise, file, format: 'musicxml', durationSeconds });
 }
 catalog.songs = [...songs.values()];
 await writeFile(catalogUrl, `${JSON.stringify(catalog, null, 2)}\n`);

@@ -3,7 +3,7 @@ import type { Difficulty, TrackItem } from '../types/library';
 import type { PracticeStore } from '../services/PracticeStore';
 import { importAccept } from '../services/songProviders/UserImportProvider';
 
-const difficultyLabels: Record<Difficulty, string> = {
+export const difficultyLabels: Record<Difficulty, string> = {
   beginner: 'Начальный',
   intermediate: 'Средний',
   advanced: 'Продвинутый',

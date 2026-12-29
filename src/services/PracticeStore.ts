@@ -4,6 +4,8 @@ import type { ScoreStats } from './highway/judge';
 export const latencyRange = { min: -150, max: 250, step: 5 } as const;
 const prefix = 'riffcoach:v1:';
 const latencyKey = prefix + 'latencyMs';
+const toneKey = prefix + 'tone';
+export type PlaybackTone = 'warm' | 'clean';
 
 interface TrackProgress {
   bestScore: number;
@@ -26,13 +28,13 @@ function validProgress(value: unknown): value is TrackProgress {
     && count(lastPlayed) && lastPlayed <= 8.64e15 && count(playCount) && playCount > 0;
 }
 
-function progressKey(track: TrackItem) {
+function progressKey(track: TrackItem, kind = 'track') {
   const id = track.source === 'import' ? track.contentHash : track.id;
   // Never persist a temporary import ID across sessions.
-  return id ? prefix + 'track:' + track.source + ':' + id : track;
+  return id ? prefix + kind + ':' + track.source + ':' + id : track;
 }
 
-type StorageAccess = Pick<Storage, 'getItem' | 'setItem'>;
+type StorageAccess = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'length' | 'key'>>;
 
 function localStorageOrNull() {
   try { return window.localStorage; } catch { return null; }
@@ -42,13 +44,17 @@ function localStorageOrNull() {
 export class PracticeStore {
   private readonly storage: StorageAccess | null;
   private readonly progress = new Map<string | TrackItem, TrackProgress | undefined>();
+  private readonly favorites = new Map<string | TrackItem, boolean>();
+  private favoriteVersion = 0;
   private readonly listeners = new Set<() => void>();
   private offset: number;
+  private playbackTone: PlaybackTone;
 
   constructor(storage: StorageAccess | null = localStorageOrNull()) {
     this.storage = storage;
     const saved = this.read(latencyKey);
     this.offset = validLatency(saved) ? saved : 0;
+    this.playbackTone = this.read(toneKey) === 'clean' ? 'clean' : 'warm';
   }
 
   private read(key: string): unknown {
@@ -58,7 +64,7 @@ export class PracticeStore {
     } catch { return undefined; }
   }
 
-  private save(key: string | TrackItem, value: number | TrackProgress) {
+  private save(key: string | TrackItem, value: number | boolean | TrackProgress | PlaybackTone) {
     if (typeof key === 'string') {
       try { this.storage?.setItem(key, JSON.stringify(value)); } catch { /* Session only. */ }
     }
@@ -72,10 +78,60 @@ export class PracticeStore {
 
   get latencyMs() { return this.offset; }
 
+  get tone() { return this.playbackTone; }
+
+  setTone(tone: string) {
+    if ((tone !== 'clean' && tone !== 'warm') || this.playbackTone === tone) return;
+    this.playbackTone = tone;
+    this.save(toneKey, tone);
+  }
+
   setLatency(ms: number) {
     if (!validLatency(ms) || ms === this.offset) return;
     this.offset = ms;
     this.save(latencyKey, ms);
+  }
+
+  get favoriteRevision() { return this.favoriteVersion; }
+
+  isFavorite(track: TrackItem) {
+    const key = progressKey(track, 'favorite');
+    if (!this.favorites.has(key)) {
+      this.favorites.set(key, typeof key === 'string' && this.read(key) === true);
+    }
+    return this.favorites.get(key) === true;
+  }
+
+  toggleFavorite(track: TrackItem) {
+    const key = progressKey(track, 'favorite');
+    const favorite = !this.isFavorite(track);
+    this.favorites.set(key, favorite);
+    this.favoriteVersion++;
+    this.save(key, favorite);
+  }
+
+  summary(tracks: readonly TrackItem[]) {
+    // Count closed imports too, without persisting personal filenames.
+    const results = new Map<string | TrackItem, TrackProgress>();
+    const names = new Map(tracks.map(track => [progressKey(track), track.title]));
+    for (const track of tracks) this.getProgress(track);
+    try {
+      const storage = this.storage;
+      for (let i = 0; i < (storage?.length ?? 0); i++) {
+        const key = storage?.key?.(i);
+        if (!key?.startsWith(prefix + 'track:')) continue;
+        const entry = this.read(key);
+        if (validProgress(entry)) results.set(key, entry);
+      }
+    } catch { /* The session cache remains available. */ }
+    for (const [key, entry] of this.progress) {
+      if (entry) results.set(key, entry);
+    }
+    const songs = Array.from(results, ([key, entry]) => ({
+      title: names.get(key) ?? 'Трек вне библиотеки',
+      ...entry,
+    })).sort((a, b) => b.bestAccuracy - a.bestAccuracy || b.lastPlayed - a.lastPlayed);
+    return { songs, completions: songs.reduce((sum, song) => sum + song.playCount, 0) };
   }
 
   getProgress(track: TrackItem) {

@@ -13,7 +13,7 @@ export interface HighwayScore {
   end: number;
   measures: number[];
   beats: number[];
-  groups: { tick: number; notes: HighwayNote[] }[];
+  groups: { tick: number; notes: HighwayNote[]; chord?: string }[];
   frets: number;
 }
 
@@ -37,8 +37,11 @@ export function buildHighwayScore(api: AlphaTabApi, file: midi.MidiFile): Highwa
   if (!bars?.length || !file.division || bars[bars.length - 1].end <= 0) return null;
   const visible = new Set(api.tracks.map(track => track.index));
   const attacks = new Map<number, model.Note[]>();
+  const chordNames = new Map<number, string>();
   function collect(tick: number, beat: model.Beat) {
     if (beat.isRest || !beat.notes.length) return;
+    const chord = beat.chord?.name?.trim();
+    if (chord) chordNames.set(tick, chord);
     const notes = attacks.get(tick);
     if (notes) notes.push(...beat.notes);
     else attacks.set(tick, beat.notes.slice());
@@ -80,7 +83,7 @@ export function buildHighwayScore(api: AlphaTabApi, file: midi.MidiFile): Highwa
       notes.push(hit);
       frets = Math.max(frets, hit.fret);
     }
-    if (notes.length) groups.push({ tick, notes });
+    if (notes.length) groups.push({ tick, notes, chord: chordNames.get(tick) });
   }
   if (!groups.length) return null;
   groups.sort((a, b) => a.tick - b.tick);

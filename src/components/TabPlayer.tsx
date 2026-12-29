@@ -1,11 +1,13 @@
 import { AlphaTabApi, StaveProfile, synth } from '@coderline/alphatab';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
+import { ToneSelector } from './ToneSelector';
 import { buildHighwayScore, type HighwayScore } from '../services/highway/score';
 import { initialView, LiveScoring } from '../services/highway/LiveScoring';
 import type { SharedAudioInput } from '../services/audio/SharedAudioInput';
+import { bindPlaybackTone, voiceStarterGuitar } from '../services/audio/playbackTone';
 import type { PracticeStore } from '../services/PracticeStore';
-import type { TrackItem } from '../types/library';
-import { HighwayCanvas } from './HighwayCanvas';
+import type { SongDetails, TrackItem } from '../types/library';
+import { HighwayCanvas, type PlayerView } from './HighwayCanvas';
 import { RiffRepeater } from './RiffRepeater';
 import { measureRange, nextLoopSpeed, type LoopRange } from '../services/highway/repeater';
 import type { ScoreStats } from '../services/highway/judge';
@@ -15,9 +17,11 @@ interface TabPlayerProps {
   track: TrackItem;
   practice: PracticeStore;
   input: SharedAudioInput;
+  onDetails: (info: SongDetails) => void;
 }
 
-export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps) {
+export function TabPlayer({ fileBuffer, track, input, practice, onDetails }: TabPlayerProps) {
+  const reportDetails = useEffectEvent(onDetails);
   const scoreElement = useRef<HTMLDivElement>(null);
   const scrollElement = useRef<HTMLDivElement>(null);
   const apiRef = useRef<AlphaTabApi | null>(null);
@@ -29,7 +33,7 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
   const [error, setError] = useState('');
   const [highway, setHighway] = useState<{ api: AlphaTabApi; score: HighwayScore; scoring: LiveScoring } | null>(null);
   const [view, setView] = useState(initialView);
-  const [game, setGame] = useState(true);
+  const [visual, setVisual] = useState<PlayerView>('highway');
   const [loop, setLoop] = useState<LoopRange | null>(null);
   const [autoSpeed, setAutoSpeed] = useState(false);
   const [lastAccuracy, setLastAccuracy] = useState<number>();
@@ -57,6 +61,7 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
 
     let api: AlphaTabApi | undefined;
     let session: LiveScoring | undefined;
+    let disposeTone: (() => void) | undefined;
     try {
       const base = import.meta.env.BASE_URL;
       api = new AlphaTabApi(element, {
@@ -70,8 +75,10 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
       });
       apiRef.current = api;
       const player = api;
+      disposeTone = bindPlaybackTone(player, practice);
       player.midiLoad.on(file => {
         if (player !== apiRef.current) return;
+        if (track.source === 'starter') voiceStarterGuitar(file);
         session?.dispose();
         setView(initialView);
         setLoop(null);
@@ -82,8 +89,18 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
       api.scoreLoaded.on((score) => setTempo(score.tempo));
       api.playerReady.on(() => setReady(true));
       api.playerStateChanged.on(({ state }) => setPlaying(state === synth.PlayerState.Playing));
-      api.playerPositionChanged.on(({ originalTempo }) => {
+      let needsDetails = track.source !== 'starter';
+      api.playerPositionChanged.on(({ originalTempo, endTime }) => {
         if (originalTempo > 0) setTempo(originalTempo);
+        if (needsDetails && originalTempo > 0 && endTime > 0 && player === apiRef.current) {
+          needsDetails = false;
+          const staff = player.tracks[0]?.staves[0];
+          reportDetails({
+            bpm: Math.round(originalTempo),
+            durationSeconds: Math.round(endTime / 1000),
+            tuning: staff?.tuning.join(',') === '64,59,55,50,45,40' ? 'E Standard' : staff?.stringTuning.name,
+          });
+        }
       });
       api.error.on(() => {
         session?.disable();
@@ -96,6 +113,7 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
 
     return () => {
       session?.dispose();
+      disposeTone?.();
       apiRef.current = null;
       api?.destroy();
     };
@@ -114,12 +132,14 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
   }
 
   const canPlay = ready && !error;
-  const showGame = game && !!highway && !error;
+  const showControls = !!highway && !error;
   const scoring = highway?.scoring;
   const { mode, stats, finished } = view;
   const connecting = mode === 'starting';
 
   function changeLoop(range: LoopRange | null) {
+    // A click in the classic score must not replace an active repeater range.
+    if (highway) highway.api.settings.player.enablePlaybackRangeSelection = !range;
     scoring?.setLoop(range);
     setLoop(range);
     setLastAccuracy(undefined);
@@ -149,24 +169,24 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
           <span>{speed}%</span>
         </label>
         <button className="metronome" disabled={!canPlay} aria-pressed={metronome} onClick={toggleMetronome}>Метроном</button>
-        {highway && (
-          <div role="group" className="view-switch" aria-label="Вид партитуры">
-            <button aria-pressed={game} onClick={() => setGame(true)}>Игра</button>
-            <button aria-pressed={!game} onClick={() => {
-              scoring?.disable();
-              if (loop) changeLoop(null);
-              setGame(false);
-            }}>Табы</button>
-          </div>
-        )}
         <output className="tempo" aria-label="Текущий темп">
           {tempo ? Math.round(tempo * speed / 100) : '—'} BPM
         </output>
+        <div className="playback-options">
+          {highway && (
+            <div role="group" className="view-switch" aria-label="Вид партитуры">
+              <button aria-pressed={visual === 'highway'} onClick={() => setVisual('highway')}>Дорожка</button>
+              <button aria-pressed={visual === 'ribbon'} onClick={() => setVisual('ribbon')}>Лента</button>
+              <button aria-pressed={visual === 'tabs'} onClick={() => setVisual('tabs')}>Табы</button>
+            </div>
+          )}
+          <ToneSelector practice={practice} />
+        </div>
       </div>
       {error && <p role="alert" className="message">{error}</p>}
       {!ready && !error && <p role="status" className="message">Подготовка воспроизведения…</p>}
-      {showGame && (
-        <HighwayCanvas {...highway} loop={loop} toggle={<>
+      {showControls && (
+        <HighwayCanvas {...highway} loop={loop} visual={visual} toggle={<>
           <button className="loop-toggle" aria-label="Петля (Riff Repeater)" title="Петля (Riff Repeater)"
             aria-pressed={!!loop} aria-expanded={!!loop} aria-controls={loop ? 'riff-repeater' : undefined}
             disabled={!canPlay} onClick={() => changeLoop(loop ? null : measureRange(highway.score, 1, highway.score.measures.length))}>
@@ -219,7 +239,8 @@ export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps
           )}
         </HighwayCanvas>
       )}
-      <div className="score-scroll" aria-hidden={showGame} inert={showGame} ref={scrollElement}>
+      <div className="score-scroll" aria-hidden={showControls && (visual !== 'tabs' || finished)}
+        inert={showControls && (visual !== 'tabs' || finished)} ref={scrollElement}>
         <div ref={scoreElement} />
       </div>
     </>

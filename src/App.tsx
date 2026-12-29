@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LibraryPanel } from './components/LibraryPanel';
+import { MainMenu, type MenuAction } from './components/MainMenu';
+import { MenuDialog, type DialogName } from './components/MenuDialog';
+import { SongSelectView } from './components/SongSelectView';
+import { useNavigationKeys } from './components/navigation';
 import { MetronomePanel } from './components/MetronomePanel';
 import { TabPlayer } from './components/TabPlayer';
 import { TunerPanel } from './components/TunerPanel';
@@ -8,14 +12,17 @@ import { PracticeStore } from './services/PracticeStore';
 import { LibraryManager } from './services/songProviders/LibraryManager';
 import { LocalStarterProvider } from './services/songProviders/LocalStarterProvider';
 import { RemoteCatalogProvider } from './services/songProviders/RemoteCatalogProvider';
-import { UserImportProvider } from './services/songProviders/UserImportProvider';
-import type { TrackItem } from './types/library';
+import { importAccept, UserImportProvider } from './services/songProviders/UserImportProvider';
+import type { SongDetails, TrackItem } from './types/library';
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Не удалось открыть трек.';
 }
 
 export function App() {
+  const [screen, setScreen] = useState<'menu' | 'songs' | 'player'>('menu');
+  const [dialog, setDialog] = useState<DialogName>();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [userImports] = useState(() => new UserImportProvider());
   const [library] = useState(() => new LibraryManager([
     new LocalStarterProvider(),
@@ -25,6 +32,9 @@ export function App() {
   const [tunerOpen, setTunerOpen] = useState(false);
   const [input] = useState(() => new SharedAudioInput());
   const [practice] = useState(() => new PracticeStore());
+  // Only open scores have a known tuning and playback duration. Reuse alphaTab's
+  // first position report instead of parsing every import again in the menu.
+  const [details] = useState(() => new WeakMap<TrackItem, SongDetails>());
   const [metronomeOpen, setMetronomeOpen] = useState(false);
   const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
   const [activeTrack, setActiveTrack] = useState<TrackItem>();
@@ -36,6 +46,8 @@ export function App() {
 
   const selectTrack = useCallback(async (track: TrackItem) => {
     const currentRequest = ++request.current;
+    setDialog(undefined);
+    setScreen('player');
     setActiveTrack(track);
     setFileBuffer(undefined);
     setLoading(true);
@@ -55,9 +67,7 @@ export function App() {
     library.listTracks().then((items) => {
       if (!active) return;
       setTracks((previous) => [...items.filter((item) => item.source !== 'import'), ...previous]);
-      if (request.current !== 0) return;
-      if (items[0]) void selectTrack(items[0]);
-      else setLoading(false);
+      if (request.current === 0) setLoading(false);
     }).catch((cause: unknown) => {
       if (active && request.current === 0) {
         setError(errorMessage(cause));
@@ -68,7 +78,7 @@ export function App() {
       active = false;
       if (request.current !== 0) request.current++;
     };
-  }, [library, selectTrack]);
+  }, [library]);
 
   async function importFiles(files: File[]) {
     const selection = request.current;
@@ -86,10 +96,67 @@ export function App() {
     if (imported[0] && selection === request.current) void selectTrack(imported[0]);
   }
 
+  function back() {
+    if (screen === 'player') {
+      request.current++;
+      setTunerOpen(false);
+      setMetronomeOpen(false);
+      setFileBuffer(undefined);
+      setError('');
+      setLoading(false);
+      setScreen('songs');
+    } else if (screen === 'songs') setScreen('menu');
+  }
+
+  function menuAction(action: MenuAction) {
+    setImportError('');
+    if (action === 'songs') setScreen('songs');
+    else if (action === 'import') fileInput.current?.click();
+    else if (action === 'quick') {
+      const playable = tracks.filter(track => track.format !== 'mid');
+      const last = playable.sort((a, b) =>
+        (practice.getProgress(b)?.lastPlayed ?? 0) - (practice.getProgress(a)?.lastPlayed ?? 0))[0];
+      const track = activeTrack && playable.includes(activeTrack) ? activeTrack : last;
+      if (track) void selectTrack(track);
+    } else setDialog(action);
+  }
+
+  useNavigationKeys((key, event) => {
+    if (key === 'Escape' && screen !== 'menu') back();
+    else if (key === ' ' && !event.shiftKey) {
+      if (screen !== 'player') setDialog('tuner');
+      else if (!metronomeOpen && !(event.target instanceof HTMLButtonElement)) setTunerOpen(open => !open);
+      else return false;
+    } else return false;
+    return true;
+  });
+
+  const brand = <h1><span className="brand-pick" aria-hidden="true" />Riff<span>Coach</span></h1>;
+  if (screen !== 'player') return (
+    <main className="studio" data-screen={screen}>
+      <header className="studio-header">{brand}</header>
+      <input ref={fileInput} type="file" hidden multiple accept={importAccept} onChange={event => {
+        void importFiles(Array.from(event.currentTarget.files ?? []));
+        event.currentTarget.value = '';
+      }} />
+      {(error || importError) && <p className="studio-error" role="alert">{error || importError}</p>}
+      {screen === 'menu'
+        ? <MainMenu onAction={menuAction} canPlay={tracks.some(track => track.format !== 'mid')} />
+        : <SongSelectView tracks={tracks} details={details} practice={practice} activeTrack={activeTrack} loading={loading}
+            onSelect={selectTrack} onBack={back} onImport={() => menuAction('import')}
+            onTuner={() => setDialog('tuner')} />}
+      {dialog && <MenuDialog name={dialog} close={() => setDialog(undefined)} input={input}
+        practice={practice} tracks={tracks} />}
+    </main>
+  );
+
   return (
     <main>
       <header className="app-header">
-        <h1><span className="brand-pick" aria-hidden="true" />Riff<span>Coach</span></h1>
+        <div className="player-brand">
+          <button className="back-songs" onClick={back} title="Выбор трека (Esc)" aria-label="Выбор трека" />
+          {brand}
+        </div>
         <div className="practice-tools">
           <button aria-expanded={tunerOpen} aria-controls={tunerOpen ? 'tuner-panel' : undefined}
             onClick={() => setTunerOpen((open) => !open)}>
@@ -124,7 +191,8 @@ export function App() {
             <p className="message">Файл MIDI добавлен. Для табулатуры откройте версию в MusicXML или Guitar Pro.</p>
           )}
           {fileBuffer && activeTrack && activeTrack.format !== 'mid' && (
-            <TabPlayer key={request.current} fileBuffer={fileBuffer} track={activeTrack} input={input} practice={practice} />
+            <TabPlayer key={request.current} fileBuffer={fileBuffer} track={activeTrack}
+              input={input} practice={practice} onDetails={info => details.set(activeTrack, info)} />
           )}
         </section>
         <aside className="coach" aria-labelledby="coach-title">
