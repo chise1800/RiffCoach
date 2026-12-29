@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LibraryPanel } from './components/LibraryPanel';
+import { MetronomePanel } from './components/MetronomePanel';
 import { TabPlayer } from './components/TabPlayer';
 import { TunerPanel } from './components/TunerPanel';
 import { LibraryManager } from './services/songProviders/LibraryManager';
@@ -20,6 +21,7 @@ export function App() {
     userImports,
   ]));
   const [tunerOpen, setTunerOpen] = useState(false);
+  const [metronomeOpen, setMetronomeOpen] = useState(false);
   const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
   const [activeTrack, setActiveTrack] = useState<TrackItem>();
   const [fileBuffer, setFileBuffer] = useState<ArrayBuffer>();
@@ -83,12 +85,20 @@ export function App() {
     <main>
       <header className="app-header">
         <h1><span className="brand-pick" aria-hidden="true" />Riff<span>Coach</span></h1>
-        <button aria-expanded={tunerOpen} aria-controls={tunerOpen ? 'tuner-panel' : undefined}
-          onClick={() => setTunerOpen((open) => !open)}>
-          Тюнер / Вход
-        </button>
+        <div className="practice-tools">
+          <button aria-expanded={tunerOpen} aria-controls={tunerOpen ? 'tuner-panel' : undefined}
+            onClick={() => setTunerOpen((open) => !open)}>
+            Тюнер / Вход
+          </button>
+          <button className="practice-toggle" aria-label="Метроном / Струны"
+            aria-expanded={metronomeOpen} aria-controls={metronomeOpen ? 'metronome-panel' : undefined}
+            onClick={() => setMetronomeOpen((open) => !open)}>
+            <span>Метроном<span className="guide-label"> / Струны</span></span>
+          </button>
+        </div>
       </header>
       {tunerOpen && <TunerPanel />}
+      {metronomeOpen && <MetronomePanel />}
       <div className="workspace">
         <div className="library-column">
           <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles} />

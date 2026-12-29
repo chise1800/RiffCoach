@@ -69,9 +69,17 @@
 }
 
 /* Resolve the glow on each control so string-specific accents carry through. */
-:root, button {
+:root, button, .beat-pads li, .string-strip li, .practice-volume {
   --glow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent);
 }
+
+/* Shared by the tuner buttons and the standard-tuning fretboard. */
+.tuner-strings [aria-label="E2"], [data-string="E2"] { --accent: var(--red); }
+.tuner-strings [aria-label="A2"], [data-string="A2"] { --accent: var(--yellow); }
+.tuner-strings [aria-label="D3"], [data-string="D3"] { --accent: var(--blue); }
+.tuner-strings [aria-label="G3"], [data-string="G3"] { --accent: var(--orange); }
+.tuner-strings [aria-label="B3"], [data-string="B3"] { --accent: var(--green); }
+.tuner-strings [aria-label="E4"], [data-string="E4"] { --accent: var(--purple); }
 
 /* Position in the cover sheet and matching tint for the player artwork. */
 [data-cover="open-low-e"] { --cover: 0 0; }

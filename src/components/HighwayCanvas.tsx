@@ -1,0 +1,111 @@
+import { synth, type AlphaTabApi } from '@coderline/alphatab';
+import { useLayoutEffect, useRef } from 'react';
+import { upperBound, type HighwayScore } from '../services/highway/score';
+import { createScene } from './highway/scene';
+
+interface HighwayProps {
+  api: AlphaTabApi;
+  score: HighwayScore;
+}
+
+export function HighwayCanvas({ api, score }: HighwayProps) {
+  const surface = useRef<HTMLCanvasElement>(null);
+  const progress = useRef<HTMLInputElement>(null);
+  const counter = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const canvas = surface.current!;
+    const slider = progress.current!;
+    const label = counter.current!;
+    let draw: ReturnType<typeof createScene> | undefined;
+    let playing = api.playerState === synth.PlayerState.Playing;
+    let tick = api.tickPosition;
+    let rate = score.division * (api.player?.currentPosition.modifiedTempo || 120) / 60000;
+    let sampleTime = performance.now();
+    let lastMeasure = -1;
+    let frame = 0;
+    let disposed = false;
+
+    // Interpolate only between audio reports. Never run a separate song clock:
+    // a delayed or suspended audio device must not let the scene run ahead.
+    function position(now: number) {
+      // The sequencer can report tick 1 for time zero after loading a track.
+      if (!playing && tick === 1) return 0;
+      const elapsed = playing ? Math.max(0, Math.min(120, now - sampleTime)) : 0;
+      return Math.min(score.end, tick + elapsed * rate);
+    }
+
+    function render() {
+      frame = 0;
+      const current = position(performance.now());
+      draw?.(current, rate, playing);
+      const measure = Math.max(1, upperBound(score.measures, current, start => start));
+      if (measure !== lastMeasure) {
+        lastMeasure = measure;
+        label.textContent = `Такт ${measure} / ${score.measures.length}`;
+        slider.setAttribute('aria-valuetext', label.textContent);
+      }
+      slider.valueAsNumber = current;
+      slider.style.setProperty('--fill', current / score.end * 100 + '%');
+      if (playing) frame = requestAnimationFrame(render);
+    }
+
+    function invalidate() {
+      if (!frame) frame = requestAnimationFrame(render);
+    }
+
+    const offPosition = api.playerPositionChanged.on(event => {
+      const now = performance.now();
+      const drift = position(now) - event.currentTick;
+      const tempo = event.modifiedTempo || event.originalTempo * api.playbackSpeed;
+      if (tempo > 0) rate = score.division * tempo / 60000;
+      // Smooth small delivery jitter, snap immediately to seeks and loop boundaries.
+      tick = event.currentTick;
+      if (playing && !event.isSeek && Math.abs(drift) < rate * 40) tick += drift * 0.65;
+      sampleTime = now;
+      invalidate();
+    });
+    const offState = api.playerStateChanged.on(event => {
+      playing = event.state === synth.PlayerState.Playing;
+      tick = event.stopped ? 0 : api.tickPosition;
+      sampleTime = performance.now();
+      invalidate();
+    });
+
+    function resize() {
+      if (disposed || !canvas.clientWidth || !canvas.clientHeight) return;
+      draw = createScene(canvas, score);
+      invalidate();
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    window.addEventListener('resize', resize);
+    void document.fonts.ready.then(resize);
+    return () => {
+      disposed = true;
+      offPosition();
+      offState();
+      observer.disconnect();
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(frame);
+    };
+  }, [api, score]);
+
+  return (
+    <div className="highway">
+      <div className="highway-progress">
+        <span ref={counter} />
+        <div className="measure-track">
+          <input type="range" ref={progress} aria-label="Позиция в треке" min={0} max={score.end}
+            defaultValue={0} onChange={event => { api.tickPosition = event.currentTarget.valueAsNumber; }} />
+          <svg aria-hidden="true" viewBox={`0 0 ${score.end} 1`} preserveAspectRatio="none">
+            <path d={score.measures.filter((_, i) => i && i % Math.ceil(score.measures.length / 80) === 0)
+              .map(tick => `M${tick} 0V1`).join(' ')}
+              stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      </div>
+      <canvas ref={surface} aria-label="Игровая дорожка с нотами на шести струнах. Для чтения партитуры выберите Табы." />
+    </div>
+  );
+}

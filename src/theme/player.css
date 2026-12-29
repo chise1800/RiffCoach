@@ -1,4 +1,5 @@
 .player {
+  position: relative;
   overflow: hidden;
   container-type: inline-size;
 }
@@ -76,7 +77,7 @@
 .transport .stop::before { width: 0.65rem; height: 0.65rem; }
 .metronome[aria-pressed="true"] { --accent: var(--green); }
 
-.transport .metronome::before {
+.transport .metronome::before, .practice-toggle::before {
   width: 17px;
   height: 18px;
   clip-path: polygon(0 100%, 22% 0, 66% 0, 73% 28%, 65% 42%, 58% 11%, 31% 11%,
@@ -104,35 +105,96 @@
 .tempo { color: var(--yellow); white-space: nowrap; }
 
 .speed input {
-  appearance: none;
+  --fill: calc(2 * (var(--speed) - 50%));
   grid-column: 1 / -1;
   grid-row: 2;
+}
+
+/* Keep the same running alphaTab instance and a measurable score in either view. */
+.score-scroll[aria-hidden="true"] {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.player:has(.view-switch) #player-title {
+  min-height: clamp(84px, 13cqi, 130px);
+  padding-block: 1rem;
+  gap: 0.55rem;
+  font-size: clamp(1.35rem, 4.2cqi, 2.3rem);
+}
+
+.player:has(.view-switch) #player-title span { max-width: 80%; }
+.transport:has(.view-switch) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+  padding: 0.85rem 2.6%;
+  gap: 1.4cqi;
+}
+
+.view-switch {
+  display: flex;
+  padding: 3px;
+  border: var(--hairline);
+  background: var(--base);
+  border-radius: var(--radius);
+}
+
+.transport .view-switch button {
+  flex: 1;
+  padding: 0 0.7rem;
+  min-height: 34px;
+  background: transparent;
+  color: var(--secondary);
+  border-color: transparent;
+  font-size: 0.875rem;
+}
+
+.view-switch button::before { display: none; }
+.transport .view-switch [aria-pressed="true"] {
+  background: var(--yellow);
+  color: var(--base);
+}
+.transport .view-switch [aria-pressed="false"]:hover { color: var(--primary); }
+
+.highway { background-color: var(--base); }
+.highway canvas {
+  display: block;
   width: 100%;
-  height: 18px;
-  margin: 0;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
+  height: clamp(340px, min(70cqi, 55vh), 540px);
   background:
-    var(--speed-gradient) left center / calc(2 * (var(--speed) - 50%)) 5px no-repeat,
-    linear-gradient(var(--rail), var(--rail)) left center / 100% 5px no-repeat;
+    linear-gradient(to bottom, var(--base), transparent 24%, var(--base) 75%),
+    url('./stage.jpg') center 100% / cover;
 }
 
-.speed input::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--round);
-  background: var(--accent);
-  box-shadow: var(--glow);
+.highway-progress {
+  display: flex;
+  align-items: center;
+  padding: 0.6rem 3%;
+  gap: 1rem;
+  color: var(--copy);
+  font: var(--label);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking);
 }
 
-.speed input::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 0;
-  border-radius: var(--round);
-  background: var(--accent);
-  box-shadow: var(--glow);
+.measure-track { position: relative; flex: 1; min-width: 0; }
+.measure-track input[type="range"] {
+  display: block;
+  background:
+    var(--speed-gradient) left center / var(--fill, 0%) 8px no-repeat,
+    linear-gradient(var(--rail), var(--rail)) left center / 100% 8px no-repeat;
+}
+
+.measure-track svg {
+  position: absolute;
+  inset: 5px 0;
+  width: 100%;
+  height: 8px;
+  color: var(--base);
+  pointer-events: none;
 }
 
 /* alphaTab sets explicit ink colors for light paper in the generated SVG. */
@@ -172,7 +234,7 @@
   stroke: var(--yellow);
 }
 
-@container (max-width: 36rem) {
+@container (max-width: 34.5rem) {
   .transport { grid-template-columns: auto auto minmax(0, 1fr); }
   .tempo { grid-column: 3; grid-row: 1; justify-self: end; }
   .speed { grid-column: span 2; margin: 0; }
@@ -184,4 +246,30 @@
   .transport .primary { min-width: auto; }
   .tempo { font-size: 0.8125rem; }
   #player-title span { max-width: 85%; }
+}
+
+@container (max-width: 45rem) {
+  .transport:has(.view-switch) button { font-size: 0.875rem; padding-inline: 0.48rem; gap: 0.36rem; }
+  .transport:has(.view-switch) .primary { min-width: 5.1rem; }
+  .transport:has(.view-switch) .speed { margin-inline: 0; font-size: 0.8rem; }
+  .transport:has(.view-switch) :is(.speed span, .tempo) { font-size: 0.8125rem; }
+}
+
+@container (max-width: 34.5rem) {
+  .transport:has(.view-switch) {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+  .transport:has(.view-switch) .tempo { grid-column: 4; }
+  .transport:has(.view-switch) .speed { grid-column: 3; grid-row: 1; }
+  .transport:has(.view-switch) .metronome { grid-row: 2; grid-column: 1 / 3; justify-self: stretch; }
+  .view-switch { grid-row: 2; grid-column: 3 / 5; }
+}
+
+@container (max-width: 26rem) {
+  .transport:has(.view-switch) { grid-template-columns: 1fr 1fr 1fr; }
+  .transport:has(.view-switch) .tempo { grid-column: 3; }
+  .transport:has(.view-switch) .speed { grid-column: 1 / -1; grid-row: 2; }
+  .transport:has(.view-switch) .metronome { grid-row: 3; grid-column: 1; }
+  .view-switch { grid-row: 3; grid-column: 2 / 4; }
 }

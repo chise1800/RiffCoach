@@ -66,12 +66,6 @@
   text-transform: none;
   border-bottom: 3px solid var(--accent);
 }
-.tuner-strings [aria-label="E2"] { --accent: var(--red); }
-.tuner-strings [aria-label="A2"] { --accent: var(--yellow); }
-.tuner-strings [aria-label="D3"] { --accent: var(--blue); }
-.tuner-strings [aria-label="G3"] { --accent: var(--orange); }
-.tuner-strings [aria-label="B3"] { --accent: var(--green); }
-.tuner-strings [aria-label="E4"] { --accent: var(--purple); }
 
 .tuner-strings [aria-label][aria-pressed="true"] {
   background-color: color-mix(in srgb, var(--accent) 28%, var(--base));
