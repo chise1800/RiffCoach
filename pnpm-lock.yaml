@@ -11,6 +11,9 @@ importers:
       '@coderline/alphatab':
         specifier: ^1.9.0
         version: 1.9.0(@coderline/alphatab-vite@1.9.0(vite@7.3.8))
+      '@tauri-apps/api':
+        specifier: ^2.13.0
+        version: 2.13.0
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -358,6 +361,9 @@ packages:
     resolution: {integrity: sha512-YYcodNoko0rmfbnCZIy5m9TXIHNy1c5AxtQBANLZqvUQCVY5EmV4rZNQes15IIk/xJg9ISV0FVie4IzdWTOe8Q==}
     cpu: [x64]
     os: [win32]
+
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     resolution: {integrity: sha512-tO1ccskWjKL93g2o4Qw6NxWQ8zV9EnVMzhjmGQ5neW/H7++sZxYIac3ZhHEVyMtxTrmWZVh+oH+m1xYFDrY7sg==}
@@ -725,6 +731,8 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.71.1':
     optional: true
+
+  '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     optional: true

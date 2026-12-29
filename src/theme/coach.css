@@ -1,0 +1,177 @@
+/* Keep the score mounted when the coach is folded or shown in a drawer. */
+.workspace[data-coach="true"] {
+  grid-template-columns: clamp(280px, 22vw, 350px) minmax(0, 1fr) clamp(296px, 22vw, 360px);
+}
+.workspace[data-coach="false"] {
+  grid-template-columns: clamp(310px, 24vw, 360px) minmax(0, 1fr);
+}
+.app-header .coach-toggle {
+  --accent: var(--violet);
+  margin-left: auto;
+}
+.coach-toggle::before {
+  content: '';
+  width: 18px;
+  height: 20px;
+  background: var(--violet);
+  clip-path: polygon(50% 0, 64% 37%, 100% 50%, 64% 63%, 50% 100%, 36% 63%, 0 50%, 36% 37%);
+}
+.coach:not([hidden]) {
+  --accent: var(--violet);
+  --pad: 0.9rem;
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  height: clamp(515px, calc(100dvh - 122px), 900px);
+  background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+  overflow: hidden;
+  font-size: 0.89rem;
+  line-height: 1.45;
+}
+.coach button { font-size: 0.87rem; min-height: 32px; padding: 0.3rem 0.55rem; }
+.coach button:focus-visible { outline-offset: 1px; }
+.coach svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.coach-header {
+  padding: 0.65rem var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-bottom: var(--hairline);
+}
+.coach-header h2#coach-title { font-size: 1.16rem; flex: 1; padding: 0; border: none; gap: 0.5rem; }
+.coach-header button { width: 30px; padding: 0; background: none; border-color: transparent; color: var(--copy); }
+.coach button.coach-mode {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.65rem var(--pad);
+  border: none;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--purple) 11%, var(--elevated));
+  color: var(--violet);
+  gap: 0.25rem;
+}
+.coach-mode span {
+  font: 600 0.77rem var(--body);
+  color: var(--copy);
+  text-transform: none;
+  letter-spacing: 0;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.coach-mode span::before { content: ''; width: 7px; height: 7px; border-radius: var(--round); background: var(--green); }
+.coach-mode[data-provider="offline"] span::before { background: var(--secondary); }
+.coach-context { padding: 0.75rem var(--pad); border-bottom: var(--hairline); }
+.coach-context strong { font-size: 0.92rem; display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.coach-context > div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.7rem;
+  font: 600 0.79rem/1.4 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+  margin-top: 0.25rem;
+}
+.coach-context .coach-stats { color: var(--cyan); }
+.coach-log, .coach-settings {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: var(--pad);
+  overflow-wrap: anywhere;
+}
+.coach-log:focus-visible { outline-offset: -2px; }
+.coach-log p { white-space: pre-wrap; }
+.coach-hello b { font: var(--label); text-transform: uppercase; color: var(--violet); }
+.coach-hello p { margin-top: 0.6rem; }
+.coach-hello p + p, .coach-log [role="status"] { font-size: 0.85rem; color: var(--secondary); }
+.coach-question {
+  margin: 0 0 0.8rem auto;
+  width: fit-content;
+  max-width: 94%;
+  padding: 0.55rem 0.75rem;
+  background: color-mix(in srgb, var(--purple) 32%, var(--surface));
+  border-radius: var(--radius) var(--radius) 0 var(--radius);
+}
+.coach-answer { padding-left: 0.7rem; border-left: 2px solid var(--purple); }
+.coach-turn + *, .coach-log [role="alert"] { margin-top: 1rem; }
+.coach-prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0 var(--pad) 0.65rem;
+}
+.coach-prompts button { font-size: 0.8rem; letter-spacing: 0.01em; color: var(--copy); padding-inline: 0.12rem; }
+.coach-prompts .coach-drill { grid-column: 1 / -1; color: var(--yellow); border-color: var(--yellow); --accent: var(--yellow); }
+.coach-compose {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 var(--pad) var(--pad);
+  padding: 0.5rem;
+  background: var(--base);
+  border-radius: var(--radius);
+  border: 1px solid var(--rail);
+}
+.coach-compose:focus-within { border-color: var(--violet); }
+.coach-compose textarea {
+  resize: none;
+  min-width: 0;
+  flex: 1;
+  padding: 0.12rem;
+  border: none;
+  outline: none;
+  color: var(--primary);
+  background: none;
+  font: inherit;
+  scrollbar-width: thin;
+}
+.coach-compose textarea::placeholder { color: var(--secondary); }
+.coach-compose button { color: var(--base); background: var(--violet); width: 34px; padding: 0; }
+.coach-settings { display: flex; flex-direction: column; gap: 0.85rem; color: var(--copy); }
+.coach-settings label { display: grid; gap: 0.35rem; color: var(--primary); }
+.coach-settings :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  background: var(--base);
+  font: 500 0.9rem var(--body);
+  padding: 0.55rem;
+  border: 1px solid var(--rail);
+  border-radius: var(--radius-sm);
+  color: var(--primary);
+}
+.coach-settings > div { display: flex; justify-content: space-between; margin-top: auto; }
+.coach-drawer {
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(100%, 385px);
+  max-width: 100%;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  background: var(--surface);
+}
+.coach-drawer::backdrop { background: rgb(5 6 9 / 62%); }
+.coach-drawer .coach:not([hidden]) { height: 100%; min-height: 490px; top: 0; }
+@media (max-width: 1179px) {
+  .workspace[data-coach] { grid-template-columns: 292px minmax(0, 1fr); }
+}
+@media (max-width: 800px) {
+  .app-header .coach-toggle { padding-inline: 0.5rem; }
+  .coach-toggle::before { display: none; }
+}
+@media (max-width: 760px) {
+  .workspace[data-coach] { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .app-header .practice-tools { width: 100%; justify-content: center; }
+  .app-header .practice-tools button { flex: 1; }
+}
+@media (max-height: 630px) {
+  .coach:not([hidden]) { --pad: 0.65rem; }
+}

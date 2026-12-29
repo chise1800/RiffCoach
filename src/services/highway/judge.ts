@@ -14,6 +14,7 @@ export interface Judgment {
   grade: 'perfect' | 'good' | 'miss';
   offsetMs: number;
   note: HighwayNote;
+  detected?: { midi: number; offsetMs: number };
 }
 
 export const emptyStats: ScoreStats = {
@@ -58,10 +59,11 @@ export class HitJudge {
   private readonly groups: Group[];
   private readonly decided = new Set<number>();
   private cursor = 0;
-  private readonly report: (result: Judgment, stats: ScoreStats) => void;
+  private readonly report: (result: Judgment, stats: ScoreStats, target: Group) => void;
+  private readonly unmatched = new Map<number, NonNullable<Judgment['detected']>>();
   stats = emptyStats;
 
-  constructor(groups: Group[], report: (result: Judgment, stats: ScoreStats) => void) {
+  constructor(groups: Group[], report: (result: Judgment, stats: ScoreStats, target: Group) => void) {
     // Muted percussive notes have no target pitch.
     this.groups = groups.filter(group => group.notes.some(note => !note.dead));
     this.report = report;
@@ -70,12 +72,14 @@ export class HitJudge {
   get targetCount() { return this.groups.length; }
 
   restart() {
+    this.unmatched.clear();
     this.decided.clear();
     this.cursor = 0;
     this.stats = emptyStats;
   }
 
   seek(tick: number) {
+    this.unmatched.clear();
     let low = 0;
     let high = this.groups.length;
     while (low < high) {
@@ -103,11 +107,13 @@ export class HitJudge {
     this.expireBefore(tick - goodMs * ticksPerMs);
     if (midi === null) return;
     let best: { index: number; note: HighwayNote; offset: number; cents: number } | undefined;
+    let nearest: { index: number; offset: number } | undefined;
     for (let i = this.cursor; i < this.groups.length; i++) {
       const group = this.groups[i];
       const offset = (tick - group.tick) / ticksPerMs;
       if (offset < -goodMs - epsilon) break;
       if (this.decided.has(i) || (best && Math.abs(offset) >= Math.abs(best.offset))) continue;
+      if (!nearest || Math.abs(offset) < Math.abs(nearest.offset)) nearest = { index: i, offset };
       for (const note of group.notes) {
         const cents = Math.abs(note.midi - midi) * 100;
         if (note.dead || cents > goodCents + epsilon) continue;
@@ -115,21 +121,31 @@ export class HitJudge {
         break;
       }
     }
-    if (!best) return;
+    if (!best) {
+      // Keep only the nearest unmatched attack for diagnostics. It never
+      // consumes a target or prevents a later correct attack from scoring.
+      if (nearest && Math.abs(nearest.offset) < Math.abs(this.unmatched.get(nearest.index)?.offsetMs ?? Infinity)) {
+        this.unmatched.set(nearest.index, { midi, offsetMs: nearest.offset });
+      }
+      return;
+    }
     const perfect = Math.abs(best.offset) <= perfectMs + epsilon && best.cents <= perfectCents + epsilon;
-    this.decide(best.index, { grade: perfect ? 'perfect' : 'good', offsetMs: best.offset, note: best.note });
+    this.decide(best.index, { grade: perfect ? 'perfect' : 'good', offsetMs: best.offset, note: best.note,
+      detected: { midi, offsetMs: best.offset } });
   }
 
   expireBefore(tick: number) {
     while (this.cursor < this.groups.length && this.groups[this.cursor].tick < tick - epsilon) {
       const i = this.cursor++;
       if (!this.decided.has(i)) {
-        this.decide(i, { grade: 'miss', offsetMs: goodMs, note: this.groups[i].notes.find(n => !n.dead)! });
+        this.decide(i, { grade: 'miss', offsetMs: goodMs, note: this.groups[i].notes.find(n => !n.dead)!,
+          detected: this.unmatched.get(i) });
       }
     }
   }
 
   private decide(index: number, result: Judgment) {
+    this.unmatched.delete(index);
     this.decided.add(index);
     const { grade } = result;
     const hit = grade !== 'miss';
@@ -144,6 +160,6 @@ export class HitJudge {
       maxCombo: Math.max(previous.maxCombo, combo),
       accuracy: Math.round(hits * 100 / (hits + misses)),
     };
-    this.report(result, this.stats);
+    this.report(result, this.stats, this.groups[index]);
   }
 }

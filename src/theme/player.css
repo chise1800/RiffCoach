@@ -290,7 +290,7 @@
   box-shadow: var(--glow);
 }
 
-@container (max-width: 34rem) {
+@container (max-width: 31rem) {
   .highway-progress {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -439,7 +439,7 @@
   stroke: var(--yellow);
 }
 
-@container (max-width: 34.5rem) {
+@container (max-width: 31rem) {
   .transport { grid-template-columns: auto auto minmax(0, 1fr); }
   .tempo { grid-column: 3; grid-row: 1; justify-self: end; }
   .speed { grid-column: span 2; margin: 0; }

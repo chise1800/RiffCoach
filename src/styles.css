@@ -3,6 +3,7 @@
 @import './theme/tuner.css';
 @import './theme/metronome.css';
 @import './theme/menu.css';
+@import './theme/coach.css';
 
 * { box-sizing: border-box; }
 
@@ -374,32 +375,11 @@ h1 span { color: var(--yellow); }
     85% 23%, 80% 39%, 75% 23%, 63% 18%);
 }
 
-.coach p {
-  padding: 1.1rem;
-  color: var(--copy);
-  overflow-wrap: anywhere;
-  line-height: 1.65;
-}
-
-.coach::after {
-  content: '';
-  display: block;
-  height: 70px;
-  margin: 0 0 1rem;
-  background: repeating-linear-gradient(90deg, var(--violet) 0 2px, transparent 2px 5px);
-  mask-image: linear-gradient(90deg, transparent, var(--base) 48%, transparent);
-  clip-path: polygon(0 48%, 12% 42%, 15% 48%, 22% 31%, 28% 44%, 35% 14%, 40% 36%,
-    44% 5%, 48% 30%, 53% 0, 57% 34%, 60% 13%, 66% 41%, 70% 29%, 74% 44%, 85% 32%,
-    88% 44%, 100% 48%, 100% 52%, 88% 56%, 85% 68%, 74% 56%, 70% 71%, 66% 59%,
-    60% 87%, 57% 66%, 53% 100%, 48% 70%, 44% 95%, 40% 64%, 35% 86%, 28% 56%,
-    22% 69%, 15% 52%, 12% 58%, 0 52%);
-}
 
 @media (max-width: 1080px) {
   .workspace { grid-template-columns: 292px minmax(0, 1fr); }
   .library-column { grid-row: span 2; }
   .coach { grid-column: 2; }
-  .coach::after { display: none; }
 }
 
 @media (max-width: 760px) {

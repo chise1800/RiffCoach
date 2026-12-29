@@ -11,16 +11,18 @@ import { HighwayCanvas, type PlayerView } from './HighwayCanvas';
 import { RiffRepeater } from './RiffRepeater';
 import { measureRange, nextLoopSpeed, type LoopRange } from '../services/highway/repeater';
 import type { ScoreStats } from '../services/highway/judge';
+import type { CoachSession } from '../services/coach/CoachSession';
 
 interface TabPlayerProps {
   fileBuffer: ArrayBuffer;
   track: TrackItem;
   practice: PracticeStore;
   input: SharedAudioInput;
+  coach: CoachSession;
   onDetails: (info: SongDetails) => void;
 }
 
-export function TabPlayer({ fileBuffer, track, input, practice, onDetails }: TabPlayerProps) {
+export function TabPlayer({ fileBuffer, track, input, practice, coach, onDetails }: TabPlayerProps) {
   const reportDetails = useEffectEvent(onDetails);
   const scoreElement = useRef<HTMLDivElement>(null);
   const scrollElement = useRef<HTMLDivElement>(null);
@@ -83,14 +85,17 @@ export function TabPlayer({ fileBuffer, track, input, practice, onDetails }: Tab
         setView(initialView);
         setLoop(null);
         const score = buildHighwayScore(player, file);
-        session = score ? new LiveScoring(player, score, input, setView, practice, track, onLoopComplete) : undefined;
+        coach.attach(score, player.tracks[0]?.name ?? '');
+        session = score ? new LiveScoring(player, score, input, setView, practice, track, onLoopComplete, coach) : undefined;
         setHighway(score && session ? { api: player, score, scoring: session } : null);
       });
       api.scoreLoaded.on((score) => setTempo(score.tempo));
       api.playerReady.on(() => setReady(true));
       api.playerStateChanged.on(({ state }) => setPlaying(state === synth.PlayerState.Playing));
       let needsDetails = track.source !== 'starter';
-      api.playerPositionChanged.on(({ originalTempo, endTime }) => {
+      api.playerPositionChanged.on(({ originalTempo, endTime, currentTick }) => {
+        if (player !== apiRef.current) return;
+        coach.position(currentTick);
         if (originalTempo > 0) setTempo(originalTempo);
         if (needsDetails && originalTempo > 0 && endTime > 0 && player === apiRef.current) {
           needsDetails = false;
@@ -117,7 +122,7 @@ export function TabPlayer({ fileBuffer, track, input, practice, onDetails }: Tab
       apiRef.current = null;
       api?.destroy();
     };
-  }, [fileBuffer, input, practice, track]);
+  }, [fileBuffer, input, practice, track, coach]);
 
   function changeSpeed(value: number) {
     const api = apiRef.current;
@@ -145,6 +150,19 @@ export function TabPlayer({ fileBuffer, track, input, practice, onDetails }: Tab
     setLastAccuracy(undefined);
     setSpeedNotice('');
   }
+
+  useEffect(() => {
+    if (highway && canPlay && !playing && !connecting) {
+      coach.drill = (measure, percent) => {
+        const range = measureRange(highway.score, measure, measure);
+        if (!range) return;
+        changeSpeed(percent);
+        changeLoop(range);
+      };
+    }
+    coach.transport(tempo, speed, loop, playing);
+    return () => { coach.drill = undefined; };
+  }, [coach, highway, canPlay, playing, connecting, tempo, speed, loop]);
 
   return (
     <>

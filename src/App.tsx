@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LibraryPanel } from './components/LibraryPanel';
+import { CoachPanel } from './components/CoachPanel';
+import { CoachSession } from './services/coach/CoachSession';
+import type { CoachSettings } from './services/coach/chat';
 import { MainMenu, type MenuAction } from './components/MainMenu';
 import { MenuDialog, type DialogName } from './components/MenuDialog';
 import { SongSelectView } from './components/SongSelectView';
@@ -32,6 +35,15 @@ export function App() {
   const [tunerOpen, setTunerOpen] = useState(false);
   const [input] = useState(() => new SharedAudioInput());
   const [practice] = useState(() => new PracticeStore());
+  const [coach, setCoach] = useState(() => new CoachSession());
+  const [settings, setSettings] = useState<CoachSettings>({ provider: 'offline', model: '' });
+  const [narrow] = useState(() => window.matchMedia('(max-width: 1179px)'));
+  const [coachOpen, setCoachOpen] = useState(!narrow.matches);
+  useEffect(() => {
+    const resize = () => setCoachOpen(!narrow.matches);
+    narrow.addEventListener('change', resize);
+    return () => narrow.removeEventListener('change', resize);
+  }, [narrow]);
   // Only open scores have a known tuning and playback duration. Reuse alphaTab's
   // first position report instead of parsing every import again in the menu.
   const [details] = useState(() => new WeakMap<TrackItem, SongDetails>());
@@ -48,6 +60,8 @@ export function App() {
     const currentRequest = ++request.current;
     setDialog(undefined);
     setScreen('player');
+    setCoach(new CoachSession());
+    if (narrow.matches) setCoachOpen(false);
     setActiveTrack(track);
     setFileBuffer(undefined);
     setLoading(true);
@@ -60,7 +74,7 @@ export function App() {
     } finally {
       if (currentRequest === request.current) setLoading(false);
     }
-  }, [library]);
+  }, [library, narrow]);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +136,7 @@ export function App() {
   }
 
   useNavigationKeys((key, event) => {
+    if (event.target instanceof Element && event.target.closest('#coach-panel')) return false;
     if (key === 'Escape' && screen !== 'menu') back();
     else if (key === ' ' && !event.shiftKey) {
       if (screen !== 'player') setDialog('tuner');
@@ -157,6 +172,8 @@ export function App() {
           <button className="back-songs" onClick={back} title="Выбор трека (Esc)" aria-label="Выбор трека" />
           {brand}
         </div>
+        <button className="coach-toggle" aria-controls="coach-panel" aria-expanded={coachOpen}
+          onClick={() => setCoachOpen(!coachOpen)}>Наставник</button>
         <div className="practice-tools">
           <button aria-expanded={tunerOpen} aria-controls={tunerOpen ? 'tuner-panel' : undefined}
             onClick={() => setTunerOpen((open) => !open)}>
@@ -171,7 +188,7 @@ export function App() {
       </header>
       {tunerOpen && <TunerPanel input={input} practice={practice} />}
       {metronomeOpen && <MetronomePanel />}
-      <div className="workspace">
+      <div className="workspace" data-coach={coachOpen}>
         <div className="library-column">
           <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles}
             practice={practice} />
@@ -191,14 +208,13 @@ export function App() {
             <p className="message">Файл MIDI добавлен. Для табулатуры откройте версию в MusicXML или Guitar Pro.</p>
           )}
           {fileBuffer && activeTrack && activeTrack.format !== 'mid' && (
-            <TabPlayer key={request.current} fileBuffer={fileBuffer} track={activeTrack}
+            <TabPlayer key={request.current} fileBuffer={fileBuffer} track={activeTrack} coach={coach}
               input={input} practice={practice} onDetails={info => details.set(activeTrack, info)} />
           )}
         </section>
-        <aside className="coach" aria-labelledby="coach-title">
-          <h2 id="coach-title">ИИ-наставник</h2>
-          <p>{activeTrack?.coachTip ?? 'Для этого трека пока нет подсказки.'}</p>
-        </aside>
+        {activeTrack && <CoachPanel key={request.current} session={coach} track={activeTrack} practice={practice}
+          open={coachOpen} narrow={narrow.matches} close={() => setCoachOpen(false)}
+          settings={settings} onSettings={setSettings} />}
       </div>
     </main>
   );

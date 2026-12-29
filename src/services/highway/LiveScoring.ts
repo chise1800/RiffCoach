@@ -5,6 +5,7 @@ import type { TrackItem } from '../../types/library';
 import { emptyStats, HitJudge, PitchGate, type Judgment, type PitchSample, type ScoreStats } from './judge';
 import type { HighwayScore } from './score';
 import type { LoopRange } from './repeater';
+import type { CoachSession } from '../coach/CoachSession';
 
 export interface ScoreView {
   mode: 'off' | 'armed' | 'starting' | 'live';
@@ -38,6 +39,7 @@ export class LiveScoring {
     private readonly practice: PracticeStore,
     private readonly track: TrackItem,
     private readonly onLoopComplete: (stats: ScoreStats, targets: number) => void,
+    private readonly coach: CoachSession,
   ) {
     this.detach = [
       api.playerStateChanged.on(({ state, stopped }) => {
@@ -58,6 +60,7 @@ export class LiveScoring {
           // Ignore frames from the previous pass until the audio clock rewinds.
           this.awaitingSeek = true;
           this.judge.expireBefore(this.loop.endTick);
+          this.coach.endRun('loop');
           this.onLoopComplete(this.judge.stats, this.judge.targetCount);
           this.judge.restart();
           this.samples.length = 0;
@@ -70,6 +73,7 @@ export class LiveScoring {
         this.judge?.expireBefore(this.api.playbackRange?.endTick ?? this.score.end);
         this.release();
         const newRecord = !this.api.playbackRange && this.practice.complete(this.track, this.view.stats);
+        this.coach.endRun(this.api.playbackRange ? 'partial' : 'finished');
         this.update({ mode: 'armed', finished: true, newRecord });
       }),
     ];
@@ -91,6 +95,7 @@ export class LiveScoring {
   }
 
   private reset(mode: 'off' | 'armed', error = '') {
+    this.coach.endRun('partial');
     this.release();
     this.judge = undefined;
     this.update({ ...initialView, mode, error });
@@ -120,6 +125,7 @@ export class LiveScoring {
   }
 
   setLoop(range: LoopRange | null) {
+    this.coach.endRun('partial');
     this.loop = range;
     this.samples.length = 0;
     this.feedback = undefined;
@@ -138,7 +144,8 @@ export class LiveScoring {
     const groups = range
       ? this.score.groups.filter(group => group.tick >= range.startTick && group.tick < range.endTick)
       : this.score.groups;
-    return new HitJudge(groups, (judgment, stats) => {
+    return new HitJudge(groups, (judgment, stats, target) => {
+      this.coach.record(judgment, stats, target);
       this.feedback = { ...judgment, time: performance.now() };
       this.update({ stats });
     });
