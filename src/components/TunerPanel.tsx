@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { latencyRange, type PracticeStore } from '../services/PracticeStore';
 import type { AudioReading } from '../services/audio/AudioInputService';
 import type { SharedAudioInput } from '../services/audio/SharedAudioInput';
 import { centsBetween, frequencyForMidi, nearestNote, standardTuning } from '../services/audio/noteUtils';
@@ -6,7 +7,30 @@ import { centsBetween, frequencyForMidi, nearestNote, standardTuning } from '../
 const silent: AudioReading = { levelDb: -60, frequency: null };
 const tuningTolerance = 5;
 
-export function TunerPanel({ input }: { input: SharedAudioInput }) {
+function LatencyControl({ practice }: { practice: PracticeStore }) {
+  const ms = useSyncExternalStore(practice.subscribe, () => practice.latencyMs);
+  const { min, max, step } = latencyRange;
+  const signed = ms > 0 ? `+${ms}` : String(ms);
+  return (
+    <div className="latency-control">
+      <label htmlFor="latency-offset">Задержка (мс)</label>
+      <input id="latency-offset" type="range" min={min} max={max} step={step} value={ms}
+        aria-valuetext={signed + ' мс'} aria-describedby="latency-hint"
+        style={{ '--fill': `${(ms - min) * 100 / (max - min)}%` } as CSSProperties}
+        onChange={event => practice.setLatency(event.currentTarget.valueAsNumber)} />
+      <output htmlFor="latency-offset">{signed}</output>
+      <button aria-label="Сбросить задержку до 0 мс" title="Сбросить до 0 мс"
+        disabled={ms === 0} onClick={() => practice.setLatency(0)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+        </svg>
+      </button>
+      <small id="latency-hint">Если звук запаздывает, увеличьте значение.</small>
+    </div>
+  );
+}
+
+export function TunerPanel({ input, practice }: { input: SharedAudioInput; practice: PracticeStore }) {
   const unsubscribe = useRef<(() => void) | undefined>(undefined);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState(input.deviceId);
@@ -98,6 +122,7 @@ export function TunerPanel({ input }: { input: SharedAudioInput }) {
           <meter min={-60} max={0} value={reading.levelDb} low={-48} high={-6} optimum={-16} />
           <span>{status === 'on' ? `${Math.round(reading.levelDb)} дБFS` : '— дБFS'}</span>
         </label>
+        <LatencyControl practice={practice} />
         {error && <p role="alert">{error}</p>}
         {status === 'starting' && <p role="status">Подключение аудиовхода…</p>}
       </div>

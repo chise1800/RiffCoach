@@ -1,16 +1,19 @@
 import { synth, type AlphaTabApi } from '@coderline/alphatab';
 import type { SharedAudioInput } from '../audio/SharedAudioInput';
-import { emptyStats, HitJudge, PitchGate, type Judgment, type ScoreStats } from './judge';
+import type { PracticeStore } from '../PracticeStore';
+import type { TrackItem } from '../../types/library';
+import { emptyStats, HitJudge, PitchGate, type Judgment, type PitchSample, type ScoreStats } from './judge';
 import type { HighwayScore } from './score';
 
 export interface ScoreView {
   mode: 'off' | 'armed' | 'starting' | 'live';
   stats: ScoreStats;
   finished: boolean;
+  newRecord: boolean;
   error: string;
 }
 
-export const initialView: ScoreView = { mode: 'off', stats: emptyStats, finished: false, error: '' };
+export const initialView: ScoreView = { mode: 'off', stats: emptyStats, finished: false, newRecord: false, error: '' };
 export type Feedback = Judgment & { time: number };
 
 // One session per loaded score. Audio samples and animation frames never enter React state.
@@ -18,7 +21,7 @@ export class LiveScoring {
   private view = initialView;
   private judge?: HitJudge;
   private gate = new PitchGate();
-  private readonly samples: { time: number; midi: number | null }[] = [];
+  private readonly samples: PitchSample[] = [];
   private unsubscribe?: () => void;
   private pendingPlay = false;
   private readonly detach: (() => void)[];
@@ -29,6 +32,8 @@ export class LiveScoring {
     private readonly score: HighwayScore,
     private readonly input: SharedAudioInput,
     private readonly publish: (view: ScoreView) => void,
+    private readonly practice: PracticeStore,
+    private readonly track: TrackItem,
   ) {
     this.detach = [
       api.playerStateChanged.on(({ state, stopped }) => {
@@ -44,7 +49,8 @@ export class LiveScoring {
         // alphaTab emits finished before its automatic stop and rewind.
         this.judge?.expireBefore(this.api.playbackRange?.endTick ?? this.score.end);
         this.release();
-        this.update({ mode: 'armed', finished: true });
+        const newRecord = this.practice.complete(this.track, this.view.stats);
+        this.update({ mode: 'armed', finished: true, newRecord });
       }),
     ];
   }
@@ -145,13 +151,8 @@ export class LiveScoring {
 
   frame(tick: number, rate: number, now: number) {
     if (!this.active || !this.judge) return;
-    for (const { time, midi } of this.samples) {
-      const age = Math.max(0, now - time);
-      if (age <= 180) this.judge.advance(tick - age * rate, rate, midi);
-    }
+    this.judge.advanceFrame(tick, rate, now, this.samples, this.practice.latencyMs);
     this.samples.length = 0;
-    // Allow the final analysis window to arrive before declaring a miss.
-    this.judge.advance(tick - 100 * rate, rate);
     if (this.feedback && now - this.feedback.time > 480) this.feedback = undefined;
   }
 

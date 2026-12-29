@@ -52,6 +52,7 @@ export class PitchGate {
 }
 
 type Group = HighwayScore['groups'][number];
+export type PitchSample = { time: number; midi: number | null };
 
 export class HitJudge {
   private readonly groups: Group[];
@@ -75,6 +76,18 @@ export class HitJudge {
       else high = mid;
     }
     this.cursor = low;
+  }
+
+  // Use the same calibrated clock for attacks and misses. A positive offset
+  // compensates late input. The detector's own analysis delay is already in time.
+  advanceFrame(tick: number, rate: number, now: number, samples: readonly PitchSample[], latencyMs: number) {
+    const corrected = tick - latencyMs * rate;
+    for (const { time, midi } of samples) {
+      const age = Math.max(0, now - time);
+      if (age <= 180) this.advance(corrected - age * rate, rate, midi);
+    }
+    // Allow the final analysis window to arrive before declaring a miss.
+    this.advance(corrected - 100 * rate, rate);
   }
 
   // Tick is the position at the captured sample, not when the detector finished.

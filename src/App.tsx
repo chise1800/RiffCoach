@@ -4,6 +4,7 @@ import { MetronomePanel } from './components/MetronomePanel';
 import { TabPlayer } from './components/TabPlayer';
 import { TunerPanel } from './components/TunerPanel';
 import { SharedAudioInput } from './services/audio/SharedAudioInput';
+import { PracticeStore } from './services/PracticeStore';
 import { LibraryManager } from './services/songProviders/LibraryManager';
 import { LocalStarterProvider } from './services/songProviders/LocalStarterProvider';
 import { RemoteCatalogProvider } from './services/songProviders/RemoteCatalogProvider';
@@ -23,6 +24,7 @@ export function App() {
   ]));
   const [tunerOpen, setTunerOpen] = useState(false);
   const [input] = useState(() => new SharedAudioInput());
+  const [practice] = useState(() => new PracticeStore());
   const [metronomeOpen, setMetronomeOpen] = useState(false);
   const [tracks, setTracks] = useState<readonly TrackItem[]>([]);
   const [activeTrack, setActiveTrack] = useState<TrackItem>();
@@ -68,19 +70,20 @@ export function App() {
     };
   }, [library, selectTrack]);
 
-  function importFiles(files: File[]) {
+  async function importFiles(files: File[]) {
+    const selection = request.current;
     const imported: TrackItem[] = [];
     const errors: string[] = [];
     for (const file of files) {
       try {
-        imported.push(userImports.addFile(file));
+        imported.push(await userImports.addFile(file));
       } catch (cause) {
         errors.push(errorMessage(cause));
       }
     }
     setImportError(errors.join(' '));
     setTracks((previous) => [...previous, ...imported]);
-    if (imported[0]) void selectTrack(imported[0]);
+    if (imported[0] && selection === request.current) void selectTrack(imported[0]);
   }
 
   return (
@@ -99,11 +102,12 @@ export function App() {
           </button>
         </div>
       </header>
-      {tunerOpen && <TunerPanel input={input} />}
+      {tunerOpen && <TunerPanel input={input} practice={practice} />}
       {metronomeOpen && <MetronomePanel />}
       <div className="workspace">
         <div className="library-column">
-          <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles} />
+          <LibraryPanel tracks={tracks} activeTrack={activeTrack} onSelect={selectTrack} onImport={importFiles}
+            practice={practice} />
           {importError && <p role="alert" className="message">{importError}</p>}
         </div>
         <section
@@ -119,8 +123,8 @@ export function App() {
           {fileBuffer && activeTrack?.format === 'mid' && (
             <p className="message">Файл MIDI добавлен. Для табулатуры откройте версию в MusicXML или Guitar Pro.</p>
           )}
-          {fileBuffer && activeTrack?.format !== 'mid' && (
-            <TabPlayer key={request.current} fileBuffer={fileBuffer} bpm={activeTrack?.bpm} input={input} />
+          {fileBuffer && activeTrack && activeTrack.format !== 'mid' && (
+            <TabPlayer key={request.current} fileBuffer={fileBuffer} track={activeTrack} input={input} practice={practice} />
           )}
         </section>
         <aside className="coach" aria-labelledby="coach-title">

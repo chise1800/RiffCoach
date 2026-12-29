@@ -5,6 +5,7 @@ export type TrackFormat = 'gp' | 'gp5' | 'gpx' | 'musicxml' | 'mid';
 
 export interface TrackItem {
   id: string;
+  contentHash?: string;
   title: string;
   source: TrackSource;
   format: TrackFormat;
@@ -16,7 +17,7 @@ export interface TrackItem {
 
 export interface TrackCatalog {
   schemaVersion: number;
-  songs: readonly (Omit<TrackItem, 'source' | 'techniques'> & {
+  songs: readonly (Omit<TrackItem, 'source' | 'techniques' | 'contentHash'> & {
     file: string;
     techniques?: readonly TechniqueTag[];
   })[];

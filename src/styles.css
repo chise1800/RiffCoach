@@ -243,14 +243,34 @@ h1 span { color: var(--yellow); }
   overflow-wrap: anywhere;
 }
 
-.track::before {
-  content: '';
+.track-cover {
+  display: grid;
+  align-items: end;
   grid-row: 1 / 3;
   width: 100%;
   aspect-ratio: 1;
+  overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--surface) url('./theme/covers.jpg') var(--cover, 100% 100%) / 300% 200%;
 }
+
+.best-accuracy {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding-block: 2px;
+  font: 700 0.75rem/1.25 var(--body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--secondary);
+  background: color-mix(in srgb, var(--base) 92%, transparent);
+}
+
+.best-accuracy svg { width: 13px; height: 13px; }
+.best-accuracy[data-level="high"] { color: var(--green); }
+.best-accuracy[data-level="mid"] { color: var(--yellow); }
+.best-accuracy[data-level="low"] { color: var(--orange); }
 
 .track strong {
   font-weight: 600;

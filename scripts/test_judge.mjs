@@ -26,6 +26,38 @@ test('timing and cents windows are inclusive in real milliseconds at different s
   }
 });
 
+test('calibration compensates input lag independently of detector age and playback rate', () => {
+  for (const rate of [0.48, 0.96, 1.92]) {
+    for (const latency of [-150, 0, 85, 250]) {
+      for (const [offset, grade] of [[-241, 'miss'], [-240, 'good'], [-120, 'perfect'],
+        [0, 'perfect'], [120, 'perfect'], [121, 'good'], [240, 'good'], [241, 'miss']]) {
+        const results = [];
+        const judge = new HitJudge([group(960)], result => results.push(result));
+        const tick = 960 + (latency + offset + 42) * rate;
+        judge.advanceFrame(tick, rate, 1000, [{ time: 958, midi: 40 }], latency);
+        judge.expireBefore(2000);
+        assert.deepEqual(results.map(result => result.grade), [grade], JSON.stringify({ rate, latency, offset }));
+        if (grade !== 'miss') assert.ok(Math.abs(results[0].offsetMs - offset) < 1e-7);
+      }
+    }
+  }
+});
+
+test('miss timeout uses the calibrated clock, while stale samples use actual age', () => {
+  for (const latency of [-150, 0, 250]) {
+    const judge = new HitJudge([group(0)], () => {});
+    judge.advanceFrame(340 + latency, 1, 1000, [], latency);
+    assert.equal(judge.stats.misses, 0);
+    judge.advanceFrame(341 + latency, 1, 1001, [], latency);
+    assert.equal(judge.stats.misses, 1);
+    judge.advanceFrame(500 + latency, 1, 1200, [], latency);
+    assert.equal(judge.stats.misses, 1);
+  }
+  const judge = new HitJudge([group(0)], () => {});
+  judge.advanceFrame(31, 1, 1000, [{ time: 819, midi: 40 }], -150);
+  assert.equal(judge.stats.hits, 0);
+});
+
 test('chords accept any one tone without counting a second tone or a second visit', () => {
   const results = [];
   const judge = new HitJudge([group(0, [lowE, fifth])], event => results.push(event));

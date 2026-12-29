@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Difficulty, TrackItem } from '../types/library';
+import type { PracticeStore } from '../services/PracticeStore';
 import { importAccept } from '../services/songProviders/UserImportProvider';
 
 const difficultyLabels: Record<Difficulty, string> = {
@@ -10,12 +11,32 @@ const difficultyLabels: Record<Difficulty, string> = {
 
 interface LibraryPanelProps {
   tracks: readonly TrackItem[];
+  practice: PracticeStore;
   activeTrack?: TrackItem;
   onSelect: (track: TrackItem) => void;
   onImport: (files: File[]) => void;
 }
 
-export function LibraryPanel({ tracks, activeTrack, onSelect, onImport }: LibraryPanelProps) {
+function TrackCover({ track, practice }: { track: TrackItem; practice: PracticeStore }) {
+  const best = useSyncExternalStore(practice.subscribe, () => practice.getProgress(track));
+  const level = !best ? 'none' : best.bestAccuracy >= 90 ? 'high' : best.bestAccuracy >= 70 ? 'mid' : 'low';
+  const details = best
+    ? `Лучшая точность ${best.bestAccuracy}% · Рекорд ${best.bestScore} · Макс. комбо ×${best.maxCombo}\n`
+      + `Прохождений ${best.playCount} · Последняя игра ${new Date(best.lastPlayed).toLocaleString('ru-RU')}`
+    : 'Нет завершённых игр с оценкой';
+  return (
+    <span className="track-cover" title={details} role="img" aria-label={details}>
+      <span className="best-accuracy" data-level={level}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v6M7 21h10" />
+        </svg>
+        {best ? `${best.bestAccuracy}%` : '—'}
+      </span>
+    </span>
+  );
+}
+
+export function LibraryPanel({ tracks, activeTrack, onSelect, onImport, practice }: LibraryPanelProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -31,6 +52,7 @@ export function LibraryPanel({ tracks, activeTrack, onSelect, onImport }: Librar
               aria-current={track === activeTrack ? 'true' : undefined}
               onClick={() => onSelect(track)}
             >
+              <TrackCover track={track} practice={practice} />
               <strong>{track.title}</strong>
               <span className="badges">
                 {track.difficulty && (

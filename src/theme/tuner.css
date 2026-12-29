@@ -61,6 +61,30 @@
 
 .input-level span { min-width: 5rem; text-align: right; color: var(--copy); }
 
+.latency-control {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 2.7rem auto;
+  gap: 0.2rem 0.6rem;
+  align-items: center;
+  color: var(--secondary);
+  border-top: var(--hairline);
+  padding-top: 0.65rem;
+}
+
+.latency-control label { font-size: 0.875rem; }
+.latency-control input { min-width: 0; }
+.latency-control output {
+  text-align: right;
+  color: var(--yellow);
+  font: var(--reading);
+  font-variant-numeric: tabular-nums;
+}
+
+.latency-control button { padding: 0.35rem; min-height: 32px; width: 32px; }
+.latency-control svg { width: 18px; height: 18px; }
+.latency-control small { grid-column: 1 / -1; }
+
 .tuner-strings button { flex: 1; padding-inline: 0.5rem; }
 .tuner-strings button[aria-label] {
   text-transform: none;

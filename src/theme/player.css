@@ -265,6 +265,17 @@
   text-shadow: var(--glow);
 }
 .score-results > span { font: var(--label); text-transform: uppercase; color: var(--copy); }
+.score-results .new-record {
+  margin-top: 0.75rem;
+  padding: 0.28rem 1rem;
+  background: var(--yellow);
+  box-shadow: var(--glow);
+  color: var(--base);
+  letter-spacing: 0.08em;
+  transform: skewX(-9deg);
+}
+
+.new-record + strong { margin-top: 0.4rem; }
 .score-details {
   width: 94%;
   padding-block: 1rem;

@@ -3,15 +3,18 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { buildHighwayScore, type HighwayScore } from '../services/highway/score';
 import { initialView, LiveScoring } from '../services/highway/LiveScoring';
 import type { SharedAudioInput } from '../services/audio/SharedAudioInput';
+import type { PracticeStore } from '../services/PracticeStore';
+import type { TrackItem } from '../types/library';
 import { HighwayCanvas } from './HighwayCanvas';
 
 interface TabPlayerProps {
   fileBuffer: ArrayBuffer;
-  bpm?: number;
+  track: TrackItem;
+  practice: PracticeStore;
   input: SharedAudioInput;
 }
 
-export function TabPlayer({ fileBuffer, bpm, input }: TabPlayerProps) {
+export function TabPlayer({ fileBuffer, track, input, practice }: TabPlayerProps) {
   const scoreElement = useRef<HTMLDivElement>(null);
   const scrollElement = useRef<HTMLDivElement>(null);
   const apiRef = useRef<AlphaTabApi | null>(null);
@@ -19,7 +22,7 @@ export function TabPlayer({ fileBuffer, bpm, input }: TabPlayerProps) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(100);
   const [metronome, setMetronome] = useState(false);
-  const [tempo, setTempo] = useState<number | undefined>(bpm);
+  const [tempo, setTempo] = useState(track.bpm);
   const [error, setError] = useState('');
   const [highway, setHighway] = useState<{ api: AlphaTabApi; score: HighwayScore; scoring: LiveScoring } | null>(null);
   const [view, setView] = useState(initialView);
@@ -50,7 +53,7 @@ export function TabPlayer({ fileBuffer, bpm, input }: TabPlayerProps) {
         session?.dispose();
         setView(initialView);
         const score = buildHighwayScore(player, file);
-        session = score ? new LiveScoring(player, score, input, setView) : undefined;
+        session = score ? new LiveScoring(player, score, input, setView, practice, track) : undefined;
         setHighway(score && session ? { api: player, score, scoring: session } : null);
       });
       api.scoreLoaded.on((score) => setTempo(score.tempo));
@@ -73,7 +76,7 @@ export function TabPlayer({ fileBuffer, bpm, input }: TabPlayerProps) {
       apiRef.current = null;
       api?.destroy();
     };
-  }, [fileBuffer, input]);
+  }, [fileBuffer, input, practice, track]);
 
   function changeSpeed(value: number) {
     const api = apiRef.current;
@@ -145,6 +148,7 @@ export function TabPlayer({ fileBuffer, bpm, input }: TabPlayerProps) {
           {finished && (
             <section className="score-results" aria-label="Итоги трека">
               <h2>Итоги трека</h2>
+              {view.newRecord && <span className="new-record" role="status">НОВЫЙ РЕКОРД!</span>}
               <strong>{stats.accuracy}%</strong>
               <span>Точность</span>
               <div className="score-details">
